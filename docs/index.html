@@ -3,11 +3,12 @@
 <head>
   <meta name="robots" content="noindex, nofollow">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#05070f">
 <title>Hanami: rare answers</title>
 <meta name="claude:search" content="Пиксельная браузерная party-игра с редкими ответами в японском стиле. Тёмно-синее лобби, выбор числа игроков от 2 до 6, редактор пиксельного персонажа с расами и одеждой, вход в раунд через раздвижные двери. В раунде игроки стоят на парящих островах вокруг катаны в сакуре, называют ответы на сложные категории; за ошибку катана пронзает игрока, за лучший ответ игрок взлетает в розовом свете. Русский и английский языки.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Press+Start+2P&family=Yuji+Syuku&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Rubik:wght@400;500;700&family=Press+Start+2P&family=Yuji+Syuku&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -31,6 +32,8 @@
   <div id="ui">
     <div id="topLeft">
       <button class="icon" id="btnMenu" title="Menu">☰</button>
+      <button class="icon muteBtn" id="muteGame">🔊</button>
+      <button class="icon" id="btnChat">💬</button>
     </div>
     <div class="panel stat" id="statScore"><small data-t="score"></small><b id="score">0</b></div>
     <div class="panel stat right" id="statAlive"><small data-t="alive"></small><b id="alive">6/6</b></div>
@@ -48,7 +51,7 @@
     <form id="answerForm">
       <div id="hearts"></div>
       <div id="inputWrap">
-        <input id="answer" maxlength="40" data-tph="waitStart" autocomplete="off" disabled>
+        <input id="answer" maxlength="40" data-tph="waitStart" autocomplete="off" autocapitalize="off" enterkeyhint="send" disabled>
         <div id="timer"><i></i></div>
       </div>
       <button id="send" data-t="answer" disabled></button>
@@ -77,7 +80,7 @@
 <!-- ===================== ЛОББИ ===================== -->
 <div id="lobby">
   <div id="sky"><i></i><i></i><i></i></div>
-  <div class="langs"><button class="langBtn" data-lang="ru">RU</button><button class="langBtn" data-lang="en">EN</button></div>
+  <div class="langs"><button class="langBtn muteBtn" id="muteLobby">🔊</button><button class="langBtn" data-lang="ru">RU</button><button class="langBtn" data-lang="en">EN</button></div>
   <button class="accBtn" id="btnAccount"></button>
 
   <!-- окно аккаунта -->
@@ -116,6 +119,7 @@
     <nav class="mainNav">
       <button class="lb primary" id="goPlay" data-t="play"></button>
       <button class="lb" id="goChar" data-t="character"></button>
+      <button class="lb" id="goTop" data-t="leaderboard"></button>
     </nav>
   </section>
 
@@ -153,6 +157,15 @@
     <button class="lb ghost" data-back data-t="back"></button>
   </section>
 
+  <!-- лидерборд -->
+  <section class="screen" id="scrTop">
+    <h2 data-t="leaderboard"></h2>
+    <div class="podiumTop" id="podiumTop"></div>
+    <div class="topTable" id="topTable"></div>
+    <p class="muted" id="topNote" data-t="topNote"></p>
+    <button class="lb ghost" data-back data-t="back"></button>
+  </section>
+
   <!-- редактор персонажа -->
   <section class="screen" id="scrChar">
     <div class="editor">
@@ -179,14 +192,17 @@
 <div id="doors"><div class="door l"></div><div class="door r"></div></div>
 
 <script src="i18n.js"></script>
+<script src="sfx.js"></script>
 <script src="chars.js"></script>
 <script src="questions.js"></script>
 <script src="scene.js"></script>
 <script src="game.js"></script>
+<script src="judge.js"></script>
 <script src="lobby.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
 <script src="account.js"></script>
 <script src="net.js"></script>
 <script src="online.js"></script>
+<script src="top.js"></script>
 </body>
 </html>

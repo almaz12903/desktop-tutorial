@@ -7,7 +7,9 @@
 //   follow  — ты зашёл в чужую комнату: браузер показывает то,
 //             что присылает хост, и отправляет ему твои ответы.
 // =====================================================================
-const LIVES = 3, TURN_TIME = 13000, ANSWERS_PER_CATEGORY = 9;
+const LIVES = 3, TURN_TIME = 13000;
+// сколько ходов держится одна категория: 4, а если игроков 5 или 6, то 5 или 6
+const turnsPerCategory = () => Math.max(4, G.players.length);
 
 // Приводим ответ к одному виду: маленькие буквы, ё = е, без дефисов и лишних пробелов
 const norm = s => s.toLowerCase().replace(/ё/g, 'е').replace(/[-–—_.,!?"'’`&]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -16,7 +18,7 @@ CATEGORIES.forEach(c => {
   c.lookup = {}; c.answers = [];
   c.tiers.forEach((line, tier) => line.split(';').map(s => s.trim()).filter(Boolean).forEach(a => {
     const names = a.split('|').map(s => s.trim()), id = c.answers.length;
-    c.answers.push({ id, tier, ru: names[0], en: names[1] || names[0] });
+    c.answers.push({ id, tier, ru: names[0], en: names[1] || names[0], names });
     names.forEach(n => c.lookup[norm(n)] = id);
   }));
 });
@@ -29,6 +31,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 function log(html, cls) {
   const li = document.createElement('li'); if (cls) li.className = cls; li.innerHTML = html;
   $('log').appendChild(li); $('log').scrollTop = 1e9;
+  if (document.body.classList.contains('mobile') && !$('chat').classList.contains('open')) $('btnChat').classList.add('new');
 }
 function botSays() {
   if (!G || G.mode !== 'offline' || Math.random() > .25) return;
@@ -42,6 +45,7 @@ let typing = 0;
 function catText(c) { return c[LANG] || c.ru; }
 async function showCategory(n) {
   G.cat = CATEGORIES[G.cats[n % G.cats.length]]; G.catN = n + 1; G.used = new Set(); G.inCat = 0;
+  if (window.Sfx) Sfx.play('question');
   const q = $('question');
   q.classList.remove('appear'); void q.offsetWidth; q.classList.add('appear');
   $('qNum').textContent = t('category') + ' ' + G.catN;
@@ -72,7 +76,8 @@ function waitAnswer() {
   return new Promise(resolve => {
     const inp = $('answer'); inp.disabled = false; $('send').disabled = false; inp.value = ''; inp.placeholder = t('answerPh'); inp.focus();
     const to = setTimeout(() => finish(''), TURN_TIME);
-    function finish(v) { clearTimeout(to); answerResolve = null; inp.disabled = true; $('send').disabled = true; inp.placeholder = t('waitOthers'); resolve(v); }
+    const ticks = [3, 2, 1].map(k => setTimeout(() => window.Sfx && Sfx.play('tick'), TURN_TIME - k * 1000));
+    function finish(v) { clearTimeout(to); ticks.forEach(clearTimeout); answerResolve = null; inp.value = ''; inp.disabled = true; $('send').disabled = true; inp.placeholder = t('waitOthers'); resolve(v); }
     answerResolve = finish;
   });
 }
@@ -101,23 +106,19 @@ function waitRemote(p) {
   });
 }
 
-// ===== Проверка ответа =====
-function judge(text) {
-  const a = norm(text || '');
-  if (!a) return { ok: false, why: 'timeout' };
-  const id = G.cat.lookup[a];
-  if (id == null) return { ok: false, why: 'wrong' };
-  if (G.used.has(id)) return { ok: false, why: 'dup' };
-  return { ok: true, id, tier: G.cat.answers[id].tier };
-}
-
 // ===== Показ хода (одинаковый для всех режимов) =====
 function renderMyHearts() {
   const me = G.players[0];
   $('hearts').innerHTML = Array.from({ length: me.max }, (_, k) => `<img src="${k < me.lives ? HEART_URL : HEART_EMPTY_URL}" alt="">`).join('');
 }
+function countUp(el, to) {
+  const from = +el.textContent || 0, t0 = performance.now();
+  const step = now => { const k = Math.min(1, (now - t0) / 600); el.textContent = Math.round(from + (to - from) * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step); el.parentElement.classList.remove('bump'); void el.offsetWidth; el.parentElement.classList.add('bump');
+}
 function beginTurn(i) {
   const p = G.players[i];
+  if (window.Sfx) Sfx.play(p.me ? 'myturn' : 'turn');
   Scene.setTurn(i);
   $('turnInfo').innerHTML = p.me ? t('yourTurn') : t('turnOf', { n: esc(p.name) });
   startTimer(TURN_TIME);
@@ -127,23 +128,29 @@ async function present(i, r) {
   stopTimer();
   if (r.ok) {
     const R = Scene.theme.rarity[r.tier];
+    const shown = r.fix && typeof r.fix[LANG] === 'string' ? r.fix[LANG] : r.text;
     p.score = r.score;
-    if (p.me) $('score').textContent = p.score;
-    Scene.bubble(i, r.text, R);
-    log(`<b>${esc(p.name)}:</b> ${esc(r.text)} <span style="color:${R.color}">${R.kanji} ${R.name}</span>`);
-    if (r.tier === 4) { p.amaterasu = (p.amaterasu || 0) + 1; log(t('legendary', { n: esc(p.name) }), 'sys'); await Scene.ascend(i); }
+    if (p.me) countUp($('score'), p.score);
+    Scene.bubble(i, shown, R);
+    if (window.Sfx) Sfx.play('correct', r.tier);
+    log(`<b>${esc(p.name)}:</b> ${esc(shown)} <span style="color:${R.color}">${R.kanji} ${R.name}</span>` +
+      (r.fix && shown !== r.text ? ` <small class="fix">✎ ${esc(r.text)}</small>` : '') + (r.wiki ? ` <small class="fix">${t('wikiOk')}</small>` : ''));
+    if (r.tier === 4) { p.amaterasu = (p.amaterasu || 0) + 1; log(t('legendary', { n: esc(p.name) }), 'sys'); if (window.Sfx) Sfx.play('legend'); await Scene.ascend(i); }
     else { Scene.sparkle(i, r.tier); await sleep(950); }
   } else {
-    const why = t(r.why);
+    const why = t(['timeout', 'dup', 'wrong'].includes(r.why) ? r.why : 'wrong');
     Scene.bubble(i, r.text || '…', { name: why, color: '#ff9b9b' }, true);
+    if (window.Sfx) Sfx.play('wrong');
     log(`<b>${esc(p.name)}:</b> ${esc(r.text || '…')} (${why})`);
     await sleep(350);
+    if (window.Sfx) setTimeout(() => Sfx.play('slash'), 480);
     await Scene.pierce(i);
     if (gid !== gameId) return;
     p.lives = r.lives; p.cache = null; Scene.updateTags();
+    if (window.Sfx) Sfx.play('heart');
     if (p.me) { renderMyHearts(); $('hearts').classList.remove('hit'); void $('hearts').offsetWidth; $('hearts').classList.add('hit'); }
     if (r.dead) {
-      p.dead = true; log(t('out', { n: esc(p.name) }), 'sys');
+      p.dead = true; log(t('out', { n: esc(p.name) }), 'sys'); if (window.Sfx) Sfx.play('out');
       await Scene.eliminate(i);
       $('alive').textContent = G.players.filter(x => !x.dead).length + '/' + G.players.length;
     }
@@ -159,8 +166,15 @@ async function engineTurn(i) {
   beginTurn(i);
   const text = p.me ? await waitAnswer() : p.bot ? await botAnswer() : await waitRemote(p);
   if (gid !== gameId) return;
-  const res = judge(text), r = { t: 'res', i: G.toGlobal(i), text: String(text || '').slice(0, 60), ok: res.ok };
-  if (res.ok) { G.used.add(res.id); G.inCat++; r.tier = res.tier; r.score = p.score + Scene.theme.rarity[res.tier].points; }
+  if (text) $('turnInfo').innerHTML = t('checking');
+  const res = await judgeAnswer(G.cat, G.used, text);
+  if (gid !== gameId) return;
+  const r = { t: 'res', i: G.toGlobal(i), text: String(text || '').slice(0, 60), ok: res.ok };
+  if (res.ok) {
+    G.used.add(res.id); r.tier = res.tier; r.score = p.score + Scene.theme.rarity[res.tier].points;
+    if (res.fixed) { const a = G.cat.answers[res.id]; r.fix = { ru: a.ru, en: a.en }; }
+    if (res.wiki) r.wiki = 1;
+  }
   else { r.why = res.why; r.lives = p.lives - 1; r.dead = r.lives <= 0; }
   send(r);
   await present(i, r);
@@ -174,7 +188,8 @@ async function runEngine() {
     if (!G.players[turn].dead) {
       await engineTurn(turn);
       if (gid !== gameId) return;
-      if (G.inCat >= ANSWERS_PER_CATEGORY && G.players.filter(p => !p.dead).length > 1) {
+      G.inCat++;                                    // считаем ходы в категории
+      if (G.inCat >= turnsPerCategory() && G.players.filter(p => !p.dead).length > 1) {
         Scene.idle(); await sleep(500); send({ t: 'cat', n: G.catN }); await showCategory(G.catN);
       }
     }
@@ -228,6 +243,7 @@ function finish(winIdx) {
   $('overText').textContent = t('yourScore', { s: mine.score });
   $('btnAgain').classList.toggle('hidden', G.mode !== 'offline');
   $('over').classList.remove('hidden');
+  if (window.Sfx) Sfx.play(win.me ? 'win' : 'lose');
   if (window.recordGame) recordGame(!!win.me, mine.score, mine.amaterasu || 0);
 }
 
@@ -254,6 +270,7 @@ function stopRound() { gameId++; if (answerResolve) answerResolve(null); if (rem
 
 // ===== Кнопки внутри игры =====
 $('btnMenu').onclick = () => $('menu').classList.remove('hidden');
+$('btnChat').onclick = () => { $('chat').classList.toggle('open'); $('btnChat').classList.remove('new'); };
 $('btnClose').onclick = () => $('menu').classList.add('hidden');
 $('menu').addEventListener('click', e => { if (e.target.id === 'menu') $('menu').classList.add('hidden'); });
 try { $('pinBg').checked = localStorage.getItem('hanami.pinnedBg') === Scene.theme.id; } catch (e) {}

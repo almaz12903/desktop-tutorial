@@ -104,7 +104,7 @@ function onMembers(r, list) {
     $('roomStatus').textContent = seated.length < 2 ? t('waiting') : t('canStart', { n: seated.length, m: r.max });
     // комната заполнилась — стартуем сами через 3 секунды
     clearTimeout(r.countdown); r.countdown = null;
-    if (seated.length >= r.max) { $('roomStatus').textContent = t('starting') + ' 3…'; r.countdown = setTimeout(() => startOnline(r), 3000); }
+    if (seated.length >= r.max) { $('roomStatus').textContent = t('starting') + ' 3…'; Sfx.play('go'); r.countdown = setTimeout(() => startOnline(r), 3000); }
   } else if (hostSt) $('roomStatus').textContent = t('waitHost');
 }
 $('btnStart').onclick = () => { if (room && room.host) startOnline(room); };

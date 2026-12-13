@@ -49,9 +49,12 @@ for (const id of ['cSky', 'cFar', 'cMid', 'cNear', 'cFx']) {
 const world = $('world'), layers = [...document.querySelectorAll('.layer')];
 
 // ===== Размер: картинка заполняет весь экран (под ноутбуки и ПК 16:9) =====
-let scale = 1;
+let scale = 1, shiftX = 0;
 function fit() {
-  scale = Math.max(innerWidth / W, innerHeight / H);
+  // на телефоне в портрете показываем всю сцену по ширине (игроков не обрезает)
+  const portrait = innerHeight > innerWidth * 1.1;
+  scale = portrait ? innerWidth / 336 : Math.max(innerWidth / W, innerHeight / H);
+  shiftX = portrait ? 26 * scale : 0;          // круг игроков чуть левее центра картинки — выравниваем по экрану
   world.style.width = W * scale + 'px'; world.style.height = H * scale + 'px';
 }
 addEventListener('resize', fit); fit();
@@ -80,90 +83,116 @@ function makeFog(h, alpha, seed) {
 const fogFar = makeFog(40, 80, 0), fogNear = makeFog(46, 64, 3);
 
 // ===== Парящие острова-платформы: 6 видов, рисуются кодом =====
+// ===== Милые парящие островки (у каждого есть мордочка, она реагирует на игру) =====
 const ISLANDS = [
-  { top: ['#a6e07e', '#79c260', '#4f9a4c'], side: ['#9aa6c0', '#77839f', '#58627f', '#3d4560'], drip: '#4f9a4c', tuft: '#a6e07e' },               // мох
-  { top: ['#ffc4dc', '#f58db5', '#d4608f'], side: ['#c3a59c', '#9c7f79', '#76605f', '#523f45'], drip: '#f58db5', tuft: '#ffc4dc', petals: true },  // сакура
-  { top: ['#9ed36a', '#78b24f', '#5a8f3a'], side: ['#a9a9b5', '#8a8a96', '#6b6b78', '#4d4d59'], cobble: true, tuft: '#9ed36a' },                     // блоки
-  { top: ['#6f7fb4', '#56669a', '#424f7e'], side: ['#4e5d8c', '#3b4873', '#2c375b', '#1f2744'], crystal: true },                                    // кристаллы
-  { top: ['#f6d29c', '#e8b878', '#cf9a5c'], side: ['#e2aa74', '#c08856', '#9a6640', '#714a30'], strata: true, roots: true },                      // песчаник
-  { top: ['#b4a6d6', '#9585bd', '#76669d'], side: ['#7f709f', '#625683', '#483f66', '#312b4b'], basalt: true, lantern: true }                     // базальт
+  { top: ['#c4f59a', '#8fd66c', '#62ab52'], body: ['#f0c497', '#d29a6c', '#a87150', '#7d5038'], deco: 'flowers' },     // луг с цветами
+  { top: ['#ffd6e8', '#f8a2c6', '#d9739f'], body: ['#f3cfb0', '#d8a888', '#b08068', '#865c4c'], deco: 'sakura' },      // сакура
+  { top: ['#ffffff', '#eef0ff', '#cdd3f6'], body: ['#f6f7ff', '#dde0f8', '#babfe9', '#9398cf'], deco: 'cloud', cloud: true },   // облачко
+  { top: ['#ff9a9a', '#ec6474', '#bd4458'], body: ['#fff5df', '#f2dfbd', '#d9bf96', '#b3966f'], deco: 'mushroom', stem: true }, // грибок
+  { top: ['#c2f7e8', '#8fe3cc', '#62c2ab'], body: ['#e6d9ff', '#c8b3f7', '#a38cd9', '#7d67b3'], deco: 'crystal' },     // кристаллы
+  { top: ['#b2ec92', '#84cd6c', '#5ca651'], body: ['#f7e0aa', '#e3c284', '#c29c63', '#98754a'], deco: 'pond' }         // прудик
 ];
-function genIsland(v, s, frameN) {
+function genIsland(v, s, frameN, mood) {
   const st = ISLANDS[v % ISLANDS.length];
-  const w = Math.round(44 * s) | 1, rx = w / 2 - .5, ry = Math.round(rx * .34), lip = 3, body = Math.round(26 * s);
-  const pad = 8, h = pad + ry * 2 + lip + body + (st.roots ? 10 : 2);
-  const W2 = w + 2, c = makeCanvas(W2, h), g = c.getContext('2d'), d = g.createImageData(W2, h), mask = new Uint8Array(W2 * h);
+  const w = Math.round(44 * s) | 1, rx = w / 2 - .5, ry = Math.round(rx * .34), lip = 2;
+  const body = Math.round((st.stem ? 22 : 19) * s), pad = 12, h = pad + ry * 2 + lip + body + 4;
+  const W2 = w + 4, c = makeCanvas(W2, h), g = c.getContext('2d'), d = g.createImageData(W2, h), mask = new Uint8Array(W2 * h);
   const cx = W2 / 2, ty = pad + ry;
-  const put = (x, y, col) => { if (x < 0 || y < 0 || x >= W2 || y >= h || !col) return; const p = (y * W2 + x) * 4, q = hex(col); d.data[p] = q[0]; d.data[p + 1] = q[1]; d.data[p + 2] = q[2]; d.data[p + 3] = 255; mask[y * W2 + x] = 1; };
+  const put = (x, y, col) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W2 || y >= h || !col) return; const p = (y * W2 + x) * 4, q = hex(col); d.data[p] = q[0]; d.data[p + 1] = q[1]; d.data[p + 2] = q[2]; d.data[p + 3] = 255; mask[y * W2 + x] = 1; };
   const dither = (x, y, k, a, b) => (k * 16 > BAYER[(y % 4) * 4 + (x % 4)] ? b : a);
-  // нижняя часть: перевёрнутый неровный конус
-  for (let y = ty; y < ty + ry + lip + body; y++) {
-    const t = (y - ty - ry - lip) / body;
-    let hw = t < 0 ? rx : rx * (1 - Math.pow(Math.max(0, t), 1.25) * .94);
-    if (st.basalt && t > 0) hw = rx * (t < .55 ? .92 : 1 - (t - .55) / .45 * .85);
-    if (st.cobble && t > 0) hw = rx * (t < .45 ? 1 : 1 - ((t - .45) / .55) * .8);
-    hw += t > .15 ? (hash(y, v, 3) - .5) * 2.5 : 0;
+  // ---- низ: круглая «булочка» (у грибка — ножка, у облачка — пушистые края)
+  const y0 = ty + ry * .3, y1 = ty + ry + lip + body;
+  for (let y = Math.floor(y0); y < y1; y++) {
+    const t = (y - y0) / (y1 - y0);
+    let hw = st.stem ? rx * (t < .12 ? 1 - t * 4.5 : .42 - Math.max(0, t - .75) * .5) : rx * Math.sqrt(Math.max(0, 1 - Math.pow(t, 2.1)));
+    if (st.cloud) hw += Math.sin(y * 1.1 + v) * 1.3 + (t > .7 ? -1 : 0);
     for (let x = 0; x < W2; x++) {
       const dx = x + .5 - cx; if (Math.abs(dx) > hw) continue;
       const u = dx / Math.max(1, hw);
-      let k = (u + 1) / 2 * .8 + Math.max(0, t) * .45;     // свет слева-сверху
-      if (st.strata) k += ((Math.floor(y / 3 + Math.sin(x / 4)) % 3) === 0 ? .18 : 0);
-      if (st.basalt && Math.abs(Math.abs(u) - .38) < .07) k += u < 0 ? -.25 : .25;
+      let k = (u + 1) / 2 * .75 + t * .35;
+      if (st.cloud && t > .6 && Math.abs(Math.sin(x * .7)) < .3) k += .15;
       k = Math.max(0, Math.min(.999, k));
-      let col;
-      if (st.cobble) {
-        const row = Math.floor((y - ty) / 4), cxl = Math.floor((x + (row % 2) * 3) / 6);
-        const mortar = (y - ty) % 4 === 0 || (x + (row % 2) * 3) % 6 === 0;
-        col = mortar ? st.side[3] : st.side[Math.min(3, Math.max(0, Math.floor(k * 3 + hash(cxl, row, 9) * 1.6 - .5)))];
-      } else {
-        const lvl = k * 3, base = Math.floor(lvl);
-        col = dither(x, y, lvl - base, st.side[base], st.side[Math.min(3, base + 1)]);
-      }
-      if (t >= -0.05 && t < .1) col = st.side[3];                    // тень под краем
-      if (st.crystal && hash(Math.floor(x / 2), Math.floor((y + x) / 3), 5) > .92) col = '#7ff0e0';
-      if (st.drip && t > 0 && t < hash(x, 3, v) * .35) col = st.drip;   // мох свисает
+      const lvl = k * 3, b0 = Math.floor(lvl);
+      let col = dither(x, y, lvl - b0, st.body[b0], st.body[Math.min(3, b0 + 1)]);
+      if (!st.stem && !st.cloud && hash(Math.floor(x / 3), Math.floor(y / 3), v + 7) > .93) col = st.body[Math.min(3, b0 + 1)];   // камешки
       put(x, y, col);
     }
   }
-  // верхняя площадка (на ней стоит персонаж) + толщина края
-  for (let y = pad; y <= ty + ry; y++) for (let x = 0; x < W2; x++) {
-    const dx = x + .5 - cx, e = (dx / rx) ** 2 + ((y + .5 - ty) / ry) ** 2;
-    if (e > 1) continue;
-    const k = Math.min(.99, (dx / rx + 1) / 2 * .7 + (e > .7 ? .3 : 0)), lv = k * 3, b0 = Math.floor(lv);
+  // ---- верх: площадка, на которой стоит персонаж
+  const capR = st.stem ? rx + 1 : rx;
+  for (let y = pad - (st.stem ? 3 : 0); y <= ty + ry + lip; y++) for (let x = 0; x < W2; x++) {
+    const dx = x + .5 - cx, yy = y + .5 - ty + (st.stem ? Math.max(0, ty - y) * .0 : 0);
+    const e = (dx / capR) ** 2 + (yy / ry) ** 2;
+    const domeUp = st.stem && y < ty && Math.abs(dx) < capR * Math.sqrt(Math.max(0, 1 - ((ty - y) / (ry + 3)) ** 2));
+    if (e > 1 && !domeUp) {
+      // толщина края с «фестончиками» травы
+      const above = (dx / capR) ** 2 + ((yy - lip) / ry) ** 2;
+      if (above <= 1 && y > ty) put(x, y, (x % 4 === 0 && y === Math.round(ty + ry * Math.sqrt(Math.max(0, 1 - (dx / capR) ** 2))) + lip) ? null : st.top[2]);
+      continue;
+    }
+    const k = Math.min(.99, (dx / capR + 1) / 2 * .65 + (e > .65 ? .3 : 0)), lv = k * 3, b0 = Math.floor(lv);
     let col = dither(x, y, lv - b0, st.top[b0], st.top[Math.min(2, b0 + 1)]);
-    if (st.petals && hash(x, y, 11) > .9) col = '#fff3f8';
-    if (st.cobble && (x + y * 2) % 7 === 0) col = st.top[2];
+    if (st.deco === 'mushroom' && (hash(Math.floor(x / 4), Math.floor(y / 3), 21) > .72) && Math.abs(dx) > 5) col = '#fff6ee';     // белые пятнышки
+    if (st.deco === 'sakura' && hash(x, y, 11) > .92) col = '#fff3f8';
     put(x, y, col);
-    for (let l = 1; l <= lip; l++) if ((((x + .5 - cx) / rx) ** 2 + ((y + l + .5 - ty) / ry) ** 2) > 1 && y + l > ty) put(x, y + l, l === 1 ? st.top[2] : st.side[1]);
   }
-  // травинки по заднему краю (два кадра: качаются)
-  if (st.tuft) for (let i = 0; i < 9; i++) {
-    const x = Math.round(cx - rx * .8 + i * rx * .2), base = Math.round(ty - ry * Math.sqrt(Math.max(0, 1 - ((x - cx) / rx) ** 2)));
-    const hgt = 2 + Math.floor(hash(i, v, 2) * 3), lean = frameN && i % 2 ? 1 : 0;
-    for (let k = 1; k <= hgt; k++) put(x + (k === hgt ? lean : 0), base - k, k === hgt ? st.tuft : st.top[1]);
+  // свисающие капельки травы под краем
+  if (!st.cloud && !st.stem) for (let x = 2; x < W2 - 2; x += 3) {
+    const dx = x + .5 - cx; if (Math.abs(dx) > rx - 1) continue;
+    const yb = Math.round(ty + ry * Math.sqrt(Math.max(0, 1 - (dx / rx) ** 2))) + lip;
+    const len = 1 + Math.floor(hash(x, 5, v) * 2.4);
+    for (let k = 0; k < len; k++) put(x, yb + k, k === len - 1 ? st.top[2] : st.top[1]);
   }
-  // кристаллы (мерцают)
-  if (st.crystal) for (let k = 0; k < 3; k++) {
-    const bx = Math.round(cx + (k === 0 ? -rx * .62 : k === 1 ? rx * .58 : -rx * .3)), hh = 5 + k * 2, by = ty - 1 + k;
-    for (let i = 0; i < hh; i++) { const ww = i < 2 ? 0 : 1; for (let j = -ww; j <= ww; j++) put(bx + j, by - hh + i, j < 0 ? '#d8fffa' : j > 0 ? '#3aa8a8' : (frameN && i === 3 ? '#ffffff' : '#7ff0e0')); }
+  // ---- мордочка
+  const fy = Math.round(ty + ry + lip + body * (st.stem ? .42 : .32)), fs = Math.max(4, Math.round(5 * s)), ink = '#3a2440';
+  const eye = (ex, kind) => {
+    if (kind === 'dot') { put(ex, fy, ink); put(ex, fy + 1, ink); put(ex + 1, fy, '#ffffff'); }
+    if (kind === 'line') { put(ex - 1, fy + 1, ink); put(ex, fy + 1, ink); put(ex + 1, fy + 1, ink); }
+    if (kind === 'happy') { put(ex - 1, fy + 1, ink); put(ex, fy, ink); put(ex + 1, fy + 1, ink); }
+    if (kind === '>') { put(ex - 1, fy - 1, ink); put(ex, fy, ink); put(ex - 1, fy + 1, ink); }
+    if (kind === '<') { put(ex + 1, fy - 1, ink); put(ex, fy, ink); put(ex + 1, fy + 1, ink); }
+  };
+  const L = Math.round(cx - fs), R = Math.round(cx + fs - 1);
+  if (mood === 'worry') { eye(L, '>'); eye(R, '<'); put(cx - .5, fy + 3, ink); put(cx + .5, fy + 3, ink); put(cx - .5, fy + 4, '#ff7a9a'); }
+  else if (mood === 'happy') { eye(L, 'happy'); eye(R, 'happy'); put(cx - 1.5, fy + 2, ink); put(cx - .5, fy + 3, '#ff7a9a'); put(cx + .5, fy + 3, '#ff7a9a'); put(cx + 1.5, fy + 2, ink); }
+  else { eye(L, frameN ? 'line' : 'dot'); eye(R, frameN ? 'line' : 'dot'); put(cx - 1, fy + 3, ink); put(cx, fy + 3, ink); }
+  put(L - 3, fy + 2, '#ff9cb8'); put(L - 2, fy + 2, '#ff9cb8'); put(R + 2, fy + 2, '#ff9cb8'); put(R + 3, fy + 2, '#ff9cb8');   // румянец
+  // ---- украшения (по краям, чтобы не мешали персонажу)
+  const edgeY = x => Math.round(ty - ry * Math.sqrt(Math.max(0, 1 - ((x - cx) / rx) ** 2)));
+  const spots = [-.78, -.6, .6, .8];
+  if (st.deco === 'flowers') spots.forEach((p, i) => {
+    const x = Math.round(cx + rx * p), y = edgeY(x) - 1 + (i % 2), col = ['#ffffff', '#ffd84a', '#ff9cc4', '#b8a6ff'][i];
+    put(x, y - 2, '#4f9a4c'); put(x, y - 1, '#4f9a4c');
+    put(x, y - 3, '#ffcf3a'); put(x - 1, y - 3, col); put(x + 1, y - 3, col); put(x, y - 4, col); put(x, y - 2 + (frameN && i % 2 ? -1 : 0), '#4f9a4c');
+  });
+  if (st.deco === 'sakura') {
+    const x = Math.round(cx - rx * .68), y = edgeY(x);
+    for (let k = 0; k < 7; k++) put(x, y - k, '#7a4c3a');
+    for (let yy = -12; yy <= -6; yy++) for (let xx = -4; xx <= 4; xx++) if (xx * xx / 18 + (yy + 9) ** 2 / 9 <= 1) put(x + xx, y + yy, (xx + yy) % 3 === 0 ? '#ffe4f0' : xx > 1 ? '#e889b0' : '#f8b4d0');
+    put(x + 6, y - 4 + frameN * 2, '#ffd0e4');
   }
-  // корни
-  if (st.roots) for (let r = 0; r < 5; r++) {
-    let x = Math.round(cx + (hash(r, 1, v) - .5) * w * .35), y = ty + ry + lip + body - 5;
-    const len = 5 + Math.round(hash(r, 2, v) * 9);
-    for (let i = 0; i < len; i++) { put(x, y + i, '#5c3a28'); if (hash(r, i, 3) > .7) x += hash(r, i, 4) > .5 ? 1 : -1; }
+  if (st.deco === 'cloud') [[-.7, -3], [.65, -5], [.2, -8]].forEach(([p, dy], i) => { const x = Math.round(cx + rx * p), y = ty + dy; if ((frameN + i) % 2) { put(x, y - 1, '#fff6c0'); put(x - 1, y, '#fff6c0'); put(x + 1, y, '#fff6c0'); put(x, y + 1, '#fff6c0'); } put(x, y, '#ffffff'); });
+  if (st.deco === 'mushroom') { const x = Math.round(cx + rx * .62), y = edgeY(x) + 1; put(x, y - 1, '#fff5df'); put(x, y - 2, '#fff5df'); put(x - 1, y - 3, '#ec6474'); put(x, y - 3, '#ec6474'); put(x + 1, y - 3, '#bd4458'); put(x, y - 4, frameN ? '#ffffff' : '#ec6474'); }
+  if (st.deco === 'crystal') [[-.7, 6, '#ffc4e8'], [.66, 8, '#a8f0ff'], [-.5, 4, '#d9c4ff']].forEach(([p, hh, col], k) => {
+    const bx = Math.round(cx + rx * p), by = edgeY(bx) + 1;
+    for (let i = 0; i < hh; i++) { const ww = i < 2 ? 0 : 1; for (let j = -ww; j <= ww; j++) put(bx + j, by - hh + i, j < 0 ? '#ffffff' : j > 0 ? shadeHex(col, -.25) : ((frameN + k) % 2 && i === 2 ? '#ffffff' : col)); }
+  });
+  if (st.deco === 'pond') {
+    const px0 = Math.round(cx + rx * .55), py0 = ty + 1;
+    for (let yy = -2; yy <= 2; yy++) for (let xx = -5; xx <= 5; xx++) if (xx * xx / 25 + yy * yy / 4 <= 1) put(px0 + xx, py0 + yy, yy < 0 ? '#7fd0ff' : '#5ab4f0');
+    put(px0 - 2 + frameN, py0, '#d8f2ff'); put(px0 + 2, py0 + 1, '#3f9a4a'); put(px0 + 3, py0 + 1, '#5fc06a'); put(px0 + 3, py0, '#ff9cc4');
+    const rx2 = Math.round(cx - rx * .7), ry2 = edgeY(rx2); for (let k = 1; k < 6; k++) put(rx2, ry2 - k, '#5a8f3a'); put(rx2, ry2 - 6, '#8a5a34'); put(rx2, ry2 - 7, '#8a5a34');
   }
-  // каменный фонарь на базальте (сбоку, чтобы не мешал персонажу)
-  if (st.lantern) { const lx = Math.round(cx + rx * .62), ly = ty - 1; [[0, 0], [0, -1], [-1, -2], [0, -2], [1, -2], [0, -3], [-1, -4], [0, -4], [1, -4], [0, -5]].forEach(([x, y], i) => put(lx + x, ly + y, i === 3 ? (frameN ? '#ffd27a' : '#ffb347') : '#9a93b0')); }
-  // контур
+  // ---- мягкий контур
   const outl = [];
   for (let y = 0; y < h; y++) for (let x = 0; x < W2; x++) if (!mask[y * W2 + x]) {
     if ((x > 0 && mask[y * W2 + x - 1]) || (x < W2 - 1 && mask[y * W2 + x + 1]) || (y > 0 && mask[(y - 1) * W2 + x]) || (y < h - 1 && mask[(y + 1) * W2 + x])) outl.push([x, y]);
   }
-  for (const [x, y] of outl) { const p = (y * W2 + x) * 4; d.data[p] = 14; d.data[p + 1] = 16; d.data[p + 2] = 34; d.data[p + 3] = 255; }
+  for (const [x, y] of outl) { const p = (y * W2 + x) * 4; d.data[p] = 42; d.data[p + 1] = 30; d.data[p + 2] = 60; d.data[p + 3] = 255; }
   g.putImageData(d, 0, 0);
   return { c, ox: Math.floor(cx), oy: ty, w: W2, h, bottom: ty + ry + lip + body };
 }
+function shadeHex(h, k) { const c = hex(h); return '#' + c.map(v => Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k))).toString(16).padStart(2, '0')).join(''); }
 
 // ===== Катана в сакуре (рисуется кодом, клинок смотрит вправо) =====
 const KAT = (() => {
@@ -222,8 +251,8 @@ function drawKatana(g, x, y, ang, alpha = 1) {
 }
 
 // ===== Расстановка игроков по кругу =====
-const RING = { cx: 230, cy: 158, rx: 146, ry: 56 };
-const KATANA_HOME = { x: 228, y: 140 };
+const RING = { cx: 214, cy: 158, rx: 138, ry: 56 };
+const KATANA_HOME = { x: 212, y: 140 };
 let SLOTS = [];
 function layout(n) {
   // ты всегда снизу, остальные по часовой стрелке
@@ -232,7 +261,8 @@ function layout(n) {
     const a = Math.PI + k * Math.PI * 2 / n;
     const x = Math.round(RING.cx + RING.rx * Math.sin(a)), y = Math.round(RING.cy - RING.ry * Math.cos(a));
     const s = .82 + .18 * (y - (RING.cy - RING.ry)) / (2 * RING.ry);
-    SLOTS.push({ x, y, s, phase: k * 1.3, island: [genIsland(k, s, 0), genIsland(k, s, 1)] });
+    const isl = {}; for (const m of ['calm', 'worry', 'happy']) isl[m] = [genIsland(k, s, 0, m), genIsland(k, s, 1, m)];
+    SLOTS.push({ x, y, s, phase: k * 1.3, island: isl });
   }
 }
 
@@ -312,13 +342,18 @@ function drawSway(g, im, x, y, amp, t) {
 }
 
 // ===== Главный цикл: 60 раз в секунду =====
+let frameAcc = 16.7, prevNow = 0;
 function loop(now) {
   requestAnimationFrame(loop);
   for (let i = tweens.length - 1; i >= 0; i--) {
     const tw = tweens[i], p = Math.min(1, (now - tw.t0) / tw.ms); tw.fn(p);
     if (p >= 1) { tweens.splice(i, 1); tw.ok(); }
   }
-  if (!running || freeze > now) return;
+  if (!running || freeze > now) { prevNow = now; return; }
+  // одинаковая скорость анимаций на экранах 60, 90, 120 и 144 Гц
+  frameAcc += Math.min(100, now - (prevNow || now)); prevNow = now;
+  if (frameAcc < 15.5) return;
+  frameAcc = Math.min(16.7, frameAcc - 16.67);
   frame++;
   const t = frame / 60;
 
@@ -333,7 +368,7 @@ function loop(now) {
   const mx = Math.max(0, (zoom * W * scale - innerWidth) / 2), my = Math.max(0, (zoom * H * scale - innerHeight) / 2);
   const clamp = (v, m) => Math.max(-m, Math.min(m, v));
   const tx = clamp((.5 - cam.fx) * W * scale * cam.k * zoom, mx) + (Math.random() - .5) * shake, ty = clamp((.55 - cam.fy) * H * scale * cam.k * zoom, my) + (Math.random() - .5) * shake;
-  world.style.transform = `translate(-50%,-50%) translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px) scale(${zoom.toFixed(4)})`;
+  world.style.transform = `translate(-50%,-50%) translate(${(tx + shiftX).toFixed(1)}px,${ty.toFixed(1)}px) scale(${zoom.toFixed(4)})`;
 
   // --- дальний слой: горы, лес, туман
   ctx.cSky.drawImage(IMG.mountains, 0, 0);
@@ -347,7 +382,8 @@ function loop(now) {
   for (const b of beams) drawBeam(fx, b, t);
   const order = SLOTS.map((s, i) => i).sort((a, b) => SLOTS[a].y - SLOTS[b].y);
   const drawSlot = i => {
-    const pos = slotPos(i), f = fxp[i], isl = SLOTS[i].island[Math.floor(t * 1.5 + i) % 2];
+    const pos = slotPos(i), f = fxp[i], mood = f.hurt > 0 || (players[i] && players[i].dead) ? 'worry' : f.ascend ? 'happy' : 'calm';
+    const isl = SLOTS[i].island[mood][(Math.floor(t * .7 + i * .37) % 5 === 0) ? 1 : 0];
     const sx = Math.round(pos.x - (f.kx || 0) - isl.ox), sy = Math.round(pos.base - isl.oy);
     g.globalAlpha = f.drop ? Math.max(0, 1 - f.drop / 80) : 1;
     g.fillStyle = 'rgba(255,150,200,.09)'; g.fillRect(sx + 6, sy + isl.bottom + 3, isl.w - 12, 2);   // мягкое свечение под островом

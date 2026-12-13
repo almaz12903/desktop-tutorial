@@ -299,3 +299,132 @@ canvas.px, .hero canvas, .podium canvas, .seat canvas { image-rendering: pixelat
 .badgeOpts .ico, .hero .badge img { width: 14px; height: 15px; image-rendering: pixelated; vertical-align: middle; }
 .hero b .badge i { font-family: inherit; }
 .badgeOpts input[type=checkbox] { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--lbAcc); }
+
+/* =====================================================================
+   v4: понятные шрифты, мягкий интерфейс, лидерборд, телефон
+   ===================================================================== */
+/* Шрифты: текст — Rubik (хорошо читается), заголовки — Pixelify Sans, цифры — Press Start 2P */
+html, body { font-family: 'Rubik', system-ui, sans-serif; font-size: 16px; }
+body, button, input, textarea { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.stat small, #question small, #chat h3, .lb, .langBtn, .screen h2, .roomStatus, .bubble small, #send, .big, .box h2, .hero b, .modeTabs button,
+.onBox h3, .accTabs button, .accBox h2, .accBox h3, #turnInfo { font-family: 'Rubik', sans-serif !important; font-weight: 700; letter-spacing: .3px; }
+.stat small { font-size: 13px; } #question small { font-size: 14px; letter-spacing: 2px; } #chat h3 { font-size: 16px; }
+.lb { font-size: 18px !important; } .langBtn { font-size: 14px !important; } .screen h2 { font-size: 30px !important; }
+.roomStatus { font-size: 18px !important; } .bubble small { font-size: 12px !important; } #send, .big { font-size: 18px !important; }
+.box h2 { font-size: 28px !important; } .hero b { font-size: 18px !important; } .modeTabs button { font-size: 16px !important; } .onBox h3 { font-size: 18px !important; }
+#question h2 { font-family: 'Rubik', sans-serif; font-weight: 700; font-size: 26px; }
+#question p { font-size: 13px; }
+.tag { font-family: 'Rubik', sans-serif; font-size: 14px; }
+.bubble { font-family: 'Rubik', sans-serif; font-weight: 500; }
+#log { font-size: 14px; line-height: 1.4; }
+#log .fix { color: var(--accent2); font-size: 12px; opacity: .85; }
+#answer { font-family: 'Rubik', sans-serif; font-size: 20px; }
+.muted { font-family: 'Rubik', sans-serif; }
+
+/* мягкие скругления и тени */
+.panel, .icon, #hearts, #answer, #send, .big, .lb, .langBtn, .mode, .seat, .onBox, .sizes button, .roomItem, .joinForm input, .preview, .opts,
+.choices button.opt, .accBox, .modeTabs, .box, .tabs button, .bubble, .tr, .pod .step, .preview input { border-radius: 12px; }
+.modeTabs { overflow: hidden; } .swatches .sw, .choices button.sw { border-radius: 50% !important; }
+.lb { transition: transform .15s cubic-bezier(.3, 1.6, .5, 1), box-shadow .15s, background .15s, border-color .15s !important; }
+.lb:hover { transform: translateY(-3px) scale(1.02); }
+.lb:active { transform: translateY(1px) scale(.98); }
+.icon { display: grid; place-items: center; transition: transform .15s; } .icon:active { transform: scale(.92); }
+.stat.bump b { animation: bump .45s cubic-bezier(.3, 1.8, .5, 1); }
+@keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.35); color: #fff; } 100% { transform: scale(1); } }
+.bubble { animation: popSoft .35s cubic-bezier(.3, 1.7, .5, 1) both, fade .5s 2.6s forwards !important; }
+@keyframes popSoft { from { transform: translate(-50%, -60%) scale(.3); opacity: 0; } to { transform: translate(-50%, -100%) scale(1); opacity: 1; } }
+#hearts img { transition: transform .2s; } #hearts img:hover { transform: scale(1.2) rotate(-8deg); }
+.tag.turn { animation: tagPulse 1s ease-in-out infinite; }
+@keyframes tagPulse { 50% { transform: translate(-50%, -100%) scale(1.08); } }
+#turnInfo { font-size: 18px; animation: rise .4s both; }
+#btnChat { display: none; position: relative; }
+#btnChat.new::after { content: ''; position: absolute; top: 5px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+
+/* ===== Лидерборд ===== */
+#scrTop { justify-content: flex-start; padding-top: 70px; overflow-y: auto; }
+.podiumTop { display: flex; align-items: flex-end; gap: 18px; min-height: 40px; }
+.pod { display: flex; flex-direction: column; align-items: center; gap: 4px; animation: podIn .7s cubic-bezier(.2, 1.4, .4, 1) both; }
+.pod canvas { width: 80px; height: 100px; image-rendering: pixelated; animation: float 3s ease-in-out infinite; filter: drop-shadow(0 8px 8px rgba(0, 0, 0, .5)); }
+.pod.p1 canvas { width: 104px; height: 130px; }
+.pod b { font-size: 16px; } .pod.me b { color: #ffd36e; }
+.pod .step { width: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 2px solid var(--lbEdge); background: var(--lb2); border-radius: 12px 12px 0 0 !important; }
+.pod .step i { font: 26px 'Press Start 2P', monospace; font-style: normal; } .pod .step small { color: var(--lbMuted); font-size: 13px; }
+.pod.p1 .step { height: 92px; border-color: #ffd36e; box-shadow: 0 0 24px rgba(255, 211, 110, .35); } .pod.p1 .step i { color: #ffd36e; }
+.pod.p2 .step { height: 70px; border-color: #c9d4e8; } .pod.p2 .step i { color: #c9d4e8; }
+.pod.p3 .step { height: 54px; border-color: #e0a070; } .pod.p3 .step i { color: #e0a070; }
+@keyframes podIn { from { opacity: 0; transform: translateY(40px) scale(.8); } }
+.topTable { width: min(860px, 100%); display: flex; flex-direction: column; gap: 6px; }
+.tr { display: grid; grid-template-columns: 44px 44px 1fr 70px 60px 70px 60px 70px; align-items: center; gap: 6px; padding: 6px 12px; background: var(--lb1); border: 2px solid var(--lbEdge); text-align: center; animation: rise .45s both; font-size: 15px; }
+.tr.th { background: transparent; border-color: transparent; color: var(--lbMuted); font-size: 13px; animation: none; }
+.tr .nm { text-align: left; display: flex; align-items: center; gap: 2px; overflow: hidden; white-space: nowrap; }
+.tr canvas { width: 32px; height: 40px; image-rendering: pixelated; }
+.tr .pl { font: 13px 'Press Start 2P', monospace; color: var(--lbAcc2); }
+.tr.top1 { border-color: #ffd36e; } .tr.top2 { border-color: #c9d4e8; } .tr.top3 { border-color: #e0a070; }
+.tr.me { background: #1d3270; border-color: var(--lbAcc); }
+
+/* ===================== ТЕЛЕФОН ===================== */
+body.mobile .screen { padding: 64px 14px 24px; gap: 16px; justify-content: flex-start; overflow-y: auto; }
+body.mobile .logo { font-size: 40px; margin-top: 30px; }
+body.mobile .hero canvas { width: 112px; height: 140px; }
+body.mobile .mainNav { width: min(320px, 100%); }
+body.mobile .mainNav .lb { width: 100%; }
+body.mobile .modes { grid-template-columns: repeat(3, 1fr); width: 100%; gap: 10px; }
+body.mobile .mode { height: 120px; }
+body.mobile .mode b { font-size: 26px; }
+body.mobile .online { grid-template-columns: 1fr; width: 100%; }
+body.mobile .seats { gap: 10px; }
+body.mobile .seat { width: 104px; height: 156px; }
+body.mobile .editor { flex-direction: column; align-items: stretch; width: 100%; gap: 12px; }
+body.mobile .preview { width: 100%; flex-direction: row; flex-wrap: wrap; justify-content: center; padding: 12px; gap: 10px; }
+body.mobile .podium { width: 120px; height: 160px; padding-bottom: 12px; }
+body.mobile .podium canvas { width: 104px; height: 130px; }
+body.mobile .preview input { flex: 1; min-width: 160px; font-size: 18px; }
+body.mobile .opts { width: 100%; }
+body.mobile .tabs { overflow-x: auto; flex-wrap: nowrap; white-space: nowrap; scrollbar-width: none; }
+body.mobile .choices { max-height: none; min-height: 0; }
+body.mobile .choices button.opt { width: calc(25% - 6px); min-width: 72px; }
+body.mobile .tr { grid-template-columns: 30px 34px 1fr 50px 48px 44px; font-size: 13px; padding: 4px 6px; }
+body.mobile .tr > span:nth-child(6), body.mobile .tr > span:nth-child(8) { display: none; }
+body.mobile .pod canvas { width: 64px; height: 80px; } body.mobile .pod.p1 canvas { width: 80px; height: 100px; }
+body.mobile .pod .step { width: 92px; }
+body.mobile .langs { top: 10px; right: 10px; }
+body.mobile .accBtn { top: 10px; left: 10px; }
+body.mobile input, body.mobile textarea { font-size: 16px; }   /* iPhone не приближает экран */
+
+/* игра на телефоне */
+body.mobile #game { background: linear-gradient(180deg, #8fb4e0 0%, #b9cde6 30%, #2c3a63 62%, #121a33 100%); }
+body.mobile #world { top: 50%; }
+body.mobile .stat { top: calc(8px + env(safe-area-inset-top)); left: auto; right: 8px; width: auto; padding: 4px 10px; animation: none; }
+body.mobile #statScore { right: 92px; }
+body.mobile .stat b { font-size: 15px; } body.mobile .stat small { font-size: 11px; }
+body.mobile #topLeft { left: 8px; top: calc(8px + env(safe-area-inset-top)); gap: 6px; }
+body.mobile .icon { width: 40px; height: 40px; font-size: 18px; }
+body.mobile #btnChat { display: grid; }
+body.mobile #question { top: calc(58px + env(safe-area-inset-top)); width: calc(100% - 16px); padding: 8px 14px; animation: none; }
+body.mobile #question.appear { animation: appear .6s steps(10) both; }
+body.mobile #question h2 { font-size: 20px; min-height: 24px; }
+body.mobile #question p { display: none; }
+body.mobile #chat { right: 8px; left: 8px; top: auto; bottom: calc(84px + var(--kb, 0px)); width: auto; height: 46vh; z-index: 4; transform: translateY(20px); opacity: 0; pointer-events: none; transition: .25s cubic-bezier(.2, 1.2, .4, 1); }
+body.mobile #chat.open { transform: none; opacity: 1; pointer-events: auto; }
+body.mobile #turnInfo { bottom: calc(80px + var(--kb, 0px) + env(safe-area-inset-bottom)); font-size: 16px; }
+body.mobile #answerForm { left: 8px; right: 8px; transform: none; bottom: calc(10px + var(--kb, 0px) + env(safe-area-inset-bottom)); gap: 6px; }
+body.mobile #hearts { height: 50px; padding: 0 6px; gap: 2px; }
+body.mobile #hearts img { width: 18px; height: 15px; }
+body.mobile #inputWrap { flex: 1; min-width: 0; }
+body.mobile #answer { width: 100%; height: 50px; font-size: 18px; padding: 0 10px; }
+body.mobile #send { height: 50px; padding: 0 14px; font-size: 16px !important; }
+body.mobile .tag { font-size: 12px; } body.mobile .tag .hp img { width: 13px; height: 11px; }
+body.mobile .bubble { font-size: 14px; padding: 3px 8px; }
+body.mobile #zan { font-size: 120px; }
+body.mobile.portrait #world { top: 54%; }
+
+/* Пиксельные шрифты плохо читаются по-русски: оставляем их только для логотипа и цифр */
+.lb, .langBtn, .accBtn, .icon, #send, .big, .roomStatus, .seat b, .seat .wait, .tabs button, .accTabs button, .sizes button, .modeTabs button { font-family: 'Rubik', sans-serif !important; font-weight: 700 !important; letter-spacing: .3px !important; }
+.screen h2, .box h2, .hero b, .onBox h3, .accBox h2, .accBox h3, #chat h3, .stat small, #question small, .bubble small, .mode small, .count { font-family: 'Rubik', sans-serif !important; font-weight: 700; letter-spacing: .5px; }
+.logo, .stat b, .mode b, .roomCode b, .pod .step i, .tr .pl, .joinForm input { font-family: 'Press Start 2P', monospace !important; }
+.badgeOpts label { justify-content: flex-start; text-align: left; }
+#turnInfo { background: rgba(10, 14, 34, .72); padding: 6px 14px; border-radius: 999px; }
+#turnInfo:empty { display: none; }
+.accBtn { font-size: 14px !important; padding: 8px 14px !important; border-radius: 12px; }
+.topTable > .muted { text-align: center; }
+.screen > * { flex-shrink: 0; }

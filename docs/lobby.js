@@ -79,6 +79,7 @@ renderModes();
 
 // Места в комнате ожидания
 function fillSeat(s, r) {
+  if (window.Sfx) Sfx.play('join');
   s.className = 'seat filled' + (r.me ? ' me' : '');
   s.innerHTML = '<canvas width="32" height="40"></canvas><b></b><span class="sb"></span>';
   s.querySelector('b').textContent = r.name; s.querySelector('.sb').innerHTML = badgeHTML(r.badges);
@@ -103,13 +104,13 @@ function openRoom(n) {
   emptySeats(n); fillSeat($('seats').children[0], roster[0]); $('roomStatus').textContent = t('waiting');
   let delay = 400;
   for (let i = 1; i < n; i++) { delay += 450 + Math.random() * 600; roomTimer.push(setTimeout(() => fillSeat($('seats').children[i], roster[i]), delay)); }
-  for (let c = 3; c >= 1; c--) roomTimer.push(setTimeout(() => $('roomStatus').textContent = `${t('starting')} ${c}…`, delay + 600 + (3 - c) * 800));
+  for (let c = 3; c >= 1; c--) roomTimer.push(setTimeout(() => { $('roomStatus').textContent = `${t('starting')} ${c}…`; Sfx.play('count'); }, delay + 600 + (3 - c) * 800));
   roomTimer.push(setTimeout(() => enterRound(roster), delay + 600 + 3 * 800));
 }
 
 // ===== Вход в раунд: двери закрываются над лобби и открываются уже в локации =====
 async function enterRound(list, opts) {
-  const doors = $('doors');
+  const doors = $('doors'); Sfx.play('door');
   doors.classList.add('closed'); await sleep(800);
   $('lobby').classList.add('hidden'); $('game').classList.remove('hidden');
   $('over').classList.add('hidden'); $('menu').classList.add('hidden');
@@ -118,7 +119,7 @@ async function enterRound(list, opts) {
   setTimeout(() => doors.classList.remove('closed'), 500);
 }
 async function backToLobby() {
-  const doors = $('doors');
+  const doors = $('doors'); Sfx.play('door');
   doors.classList.add('closed'); await sleep(800);
   stopRound(); Scene.stop(); if (window.leaveRoom) leaveRoom();
   $('game').classList.add('hidden'); $('lobby').classList.remove('hidden');
@@ -171,6 +172,23 @@ $('btnSave').onclick = () => {
   const b = $('btnSave'); b.textContent = t('saved'); setTimeout(() => b.textContent = t('save'), 1200);
 };
 $('nick').addEventListener('input', () => { profile.nick = $('nick').value.trim().slice(0, 14) || profile.nick; });
+
+// ===== Звук вкл/выкл =====
+document.querySelectorAll('.muteBtn').forEach(b => b.onclick = e => { e.stopPropagation(); Sfx.setMuted(!Sfx.muted); });
+Sfx.setMuted(Sfx.muted);
+
+// ===== Телефон: включаем мобильную раскладку =====
+function checkMobile() {
+  const m = innerWidth < 900 || innerHeight < 560;
+  document.body.classList.toggle('mobile', m);
+  document.body.classList.toggle('portrait', innerHeight > innerWidth);
+}
+addEventListener('resize', checkMobile); checkMobile();
+// клавиатура телефона: поднимаем поле ответа над ней
+if (window.visualViewport) {
+  const kb = () => document.documentElement.style.setProperty('--kb', Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop) + 'px');
+  visualViewport.addEventListener('resize', kb); visualViewport.addEventListener('scroll', kb);
+}
 
 // ===== Старт =====
 applyLang();
