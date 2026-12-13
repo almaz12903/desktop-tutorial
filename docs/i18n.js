@@ -3,7 +3,7 @@
 // =====================================================================
 const TEXT = {
   ru: {
-    leaderboard: 'Топ-50', loading: 'Загружаем…', topEmpty: 'Пока никто не сыграл. Будь первым!', topNote: 'В таблицу попадают игроки с аккаунтом. Места считаются по победам, потом по лучшим ответам 天照.',
+    leaderboard: 'Топ-50', loading: 'Загружаем…', topEmpty: 'Пока никто не сыграл. Будь первым!', topNote: 'Только игроки с аккаунтом · места по победам, потом по 天照',
     colWins: 'победы', colGames: 'игры', colRate: '% побед', colBest: 'рекорд', checking: 'проверяю ответ…', wikiOk: '✓ найдено в Википедии', chat2: 'Чат',
     online: 'Онлайн', withBots: 'С ботами', createRoom: 'Создать комнату', roomSize: 'Сколько мест в комнате:', create: 'Создать',
     openRooms: 'Открытые комнаты', noRooms: 'Пока никто не ждёт. Создай свою комнату и отправь код другу!', codePh: 'КОД', join: 'Войти',
@@ -34,7 +34,7 @@ const TEXT = {
     botChat: ['ого', 'хаха', 'gg', 'как ты это знаешь', 'я бы не вспомнил', 'жёстко', 'ну всё, я следующий', 'сакура топ', 'ааа', 'красиво']
   },
   en: {
-    leaderboard: 'Top 50', loading: 'Loading…', topEmpty: 'Nobody has played yet. Be the first!', topNote: 'Players with an account appear here. Ranked by wins, then by 天照 best answers.',
+    leaderboard: 'Top 50', loading: 'Loading…', topEmpty: 'Nobody has played yet. Be the first!', topNote: 'Account players only · ranked by wins, then 天照',
     colWins: 'wins', colGames: 'games', colRate: 'win %', colBest: 'best', checking: 'checking the answer…', wikiOk: '✓ found on Wikipedia', chat2: 'Chat',
     online: 'Online', withBots: 'With bots', createRoom: 'Create a room', roomSize: 'Seats in the room:', create: 'Create',
     openRooms: 'Open rooms', noRooms: 'Nobody is waiting yet. Create a room and send the code to a friend!', codePh: 'CODE', join: 'Join',

@@ -51,7 +51,7 @@ $('accForm').addEventListener('submit', async e => {
   $('accGo').disabled = true; say('…', true);
   try {
     if (mode === 'up') {
-      const nickname = ($('accNick').value.trim() || profile.nick).slice(0, 14);
+      const nickname = cutNick($('accNick').value.trim() || profile.nick);
       const { data, error } = await sb.auth.signUp({ email, password, options: { data: { nickname }, emailRedirectTo: location.origin + location.pathname } });
       if (error) throw error;
       if (!data.session) say(t('accCheckMail'), true);      // нужно подтвердить почту
@@ -97,7 +97,7 @@ window.pushStats = () => { if (user && remote) pushProfile({ stats: profile.stat
 function renderAccProfile() {
   const r = remote || {}, s = profile.stats;
   paint($('accChar'), profile.look);
-  $('accName').textContent = profile.nick;
+  $('accName').innerHTML = nickHTML(profile.nick);
   $('accMail').textContent = user ? user.email : '';
   $('accBio').value = r.bio || '';
   $('accStats').innerHTML = [['games', s.games], ['wins', s.wins], ['best', s.best], ['amaterasuN', s.amaterasu], ['streak', s.streak]]

@@ -34,6 +34,10 @@ const GOLD = '#f2c14e', METAL = '#b8c0cc';
 // ---------- Расы ----------
 const RACES = [['human', 'Человек', 'Human'], ['cat', 'Кошколюд', 'Catfolk'], ['bunny', 'Зайчик', 'Bunnyfolk'], ['elf', 'Эльф', 'Elf'], ['angel', 'Ангел', 'Angel']];
 
+// ---------- Пол ----------
+// Вещи помечены g: 'f' (женские) или 'm' (мужские); без пометки — для всех.
+const GENDERS = [['f', 'Девушка', 'Girl'], ['m', 'Парень', 'Guy']];
+
 // ---------- Глаза: 8 форм ----------
 const EYES = [['round', 'Круглые', 'Round'], ['sharp', 'Острые', 'Sharp'], ['sleepy', 'Сонные', 'Sleepy'], ['big', 'Большие', 'Big'],
               ['cat', 'Кошачьи', 'Cat'], ['sparkle', 'Сияющие', 'Sparkle'], ['lashes', 'Ресницы', 'Lashes'], ['calm', 'Спокойные', 'Calm']];
@@ -66,7 +70,19 @@ const HAIRS = [
   ['pixie', 'Пикси', 'Pixie', { fr: 'side', side: 14 }],
   ['lowpony', 'Низкий хвост', 'Low ponytail', { fr: 'curtain', side: 15, lowpony: 1 }],
   ['buzz', 'Ёжик', 'Buzz cut', { fr: 'buzz' }],
-  ['bald', 'Лысый', 'Bald', { fr: 'bald' }]
+  ['bald', 'Лысый', 'Bald', { fr: 'bald' }],
+  ['curtains', 'Пробор', 'Curtains', { fr: 'curtain', side: 12, g: 'm' }],
+  ['shaggy', 'Лохматая', 'Shaggy', { fr: 'messy', side: 15, back: 16, shag: 1 }],
+  ['ronin', 'Ронин', 'Ronin', { fr: 'parted', side: 15, back: 22, topknot: 1, g: 'm' }],
+  ['spikylong', 'Длинные шипы', 'Long spikes', { fr: 'spiky', side: 16, back: 22, spikes: 1 }],
+  ['fade', 'Фейд', 'Fade', { fr: 'messy', undercut: 1, ahoge: 1, g: 'm' }],
+  ['messylong', 'Длинные лохматые', 'Messy long', { fr: 'messy', side: 20, back: 27, shag: 1 }],
+  ['princess', 'Принцесса', 'Princess', { fr: 'parted', side: 20, back: 32, wavy: 1, bun: 1, g: 'f' }],
+  ['twinbun', 'Пучки и хвосты', 'Buns and tails', { fr: 'straight', side: 14, odango: 1, twin: 1, g: 'f' }],
+  ['hightail', 'Высокий хвост', 'High ponytail', { fr: 'side', side: 13, pony: 1, ahoge: 1 }],
+  ['softbob', 'Мягкое каре', 'Soft bob', { fr: 'curtain', side: 17, back: 15, wavy: 1, g: 'f' }],
+  ['braidlong', 'Длинная коса', 'Long braid', { fr: 'curtain', side: 15, braid: 1, back: 12 }],
+  ['sidecut', 'Выбритый висок', 'Side shave', { fr: 'side', side: 16, back: 18, undercut: 1 }]
 ];
 
 // ---------- Верх: 25 форм ----------
@@ -96,7 +112,23 @@ const TOPS = [
   ['jersey', 'Спортивка', 'Jersey', { sl: 1, neck: 'v', f: ['trim', 'number'], c2: '#f2eee8' }],
   ['cape', 'Плащ героя', 'Hero cape', { sl: 2, neck: 'round', f: ['cape', 'belt'], c2: '#c23b3b' }],
   ['priest', 'Одеяние', 'Vestment', { sl: 3, neck: 'v', len: 32, f: ['trim', 'sash'], c2: GOLD }],
-  ['winter', 'Зимняя', 'Winter', { sl: 2, neck: 'round', f: ['scarf', 'cuffs', 'fur'], c2: '#f2eee8', c3: 'scarfRed' }]
+  ['winter', 'Зимняя', 'Winter', { sl: 2, neck: 'round', f: ['scarf', 'cuffs', 'fur'], c2: '#f2eee8', c3: 'scarfRed' }],
+  ['gakuran', 'Гакуран', 'Gakuran', { sl: 2, neck: 'turtle', f: ['buttons', 'cuffs'], g: 'm' }],
+  ['polo', 'Поло', 'Polo', { sl: 1, neck: 'collar', f: ['buttons'], c2: '#f2eee8' }],
+  ['jinbei', 'Дзинбэй', 'Jinbei', { sl: 1, neck: 'cross', f: ['obi'], c2: '#f2eee8', c3: 'dark', g: 'm' }],
+  ['bomber', 'Бомбер', 'Bomber', { sl: 2, neck: 'open', f: ['zip', 'cuffs'], c2: '#e8833a' }],
+  ['flannel', 'Фланелька', 'Flannel', { sl: 2, neck: 'collar', f: ['plaid', 'buttons'], c2: '#2b2b3a', g: 'm' }],
+  ['suit', 'Костюм', 'Suit', { sl: 2, neck: 'open', f: ['tie', 'buttons'], c2: '#f2eee8', c3: '#1f1f2a' }],
+  ['hawaii', 'Гавайка', 'Hawaiian', { sl: 1, neck: 'open', f: ['dots'], c2: '#f2eee8', g: 'm' }],
+  ['samurai', 'Доспех самурая', 'Samurai armor', { sl: 3, neck: 'cross', f: ['armor', 'obi'], c2: METAL, c3: '#c23b3b', g: 'm' }],
+  ['blouse', 'Блузка', 'Blouse', { sl: 1, neck: 'collar', f: ['bow'], c2: '#f2eee8', g: 'f' }],
+  ['cardigan', 'Кардиган', 'Cardigan', { sl: 2, neck: 'open', f: ['buttons', 'knit'], c2: '#f2eee8', g: 'f' }],
+  ['yukata', 'Юката', 'Yukata', { sl: 3, neck: 'cross', f: ['obi', 'dots'], c2: '#f2eee8', c3: '#f1c84b', g: 'f' }],
+  ['sundress', 'Сарафан', 'Sundress', { sl: 0, neck: 'v', len: 31, f: ['dots'], c2: '#f2eee8', g: 'f' }],
+  ['gothic', 'Готика', 'Gothic', { sl: 2, neck: 'collar', len: 30, f: ['trim', 'bow'], c2: '#2b2b3a', g: 'f' }],
+  ['idol', 'Айдол', 'Idol', { sl: 1, neck: 'sailor', len: 28, f: ['trim', 'bow'], c2: '#ffffff', c3: '#ff8fbf', g: 'f' }],
+  ['miko', 'Мико', 'Miko', { sl: 3, neck: 'cross', f: ['sash'], c2: '#d8443c', g: 'f' }],
+  ['puffer', 'Пуховик', 'Puffer', { sl: 2, neck: 'turtle', f: ['puff', 'zip'] }]
 ];
 
 // ---------- Низ: 20 форм ----------
@@ -120,7 +152,17 @@ const BOTTOMS = [
   ['harem', 'Афгани', 'Harem pants', { t: 'wide', f: ['cuffs'] }],
   ['socks', 'Шорты и гольфы', 'Shorts and socks', { t: 'shorts', f: ['socks'] }],
   ['frill', 'Юбка с оборкой', 'Frilly skirt', { t: 'skirt', f: ['frill'] }],
-  ['overall', 'Комбинезон', 'Overalls', { t: 'pants', f: ['straps'] }]
+  ['overall', 'Комбинезон', 'Overalls', { t: 'pants', f: ['straps'] }],
+  ['slacks', 'Классические', 'Slacks', { t: 'pants', f: ['crease'], g: 'm' }],
+  ['baggy', 'Мешковатые', 'Baggy', { t: 'wide', f: ['pockets'], g: 'm' }],
+  ['board', 'Пляжные шорты', 'Board shorts', { t: 'shorts', f: ['stripe'], g: 'm' }],
+  ['cargoshorts', 'Шорты карго', 'Cargo shorts', { t: 'shorts', f: ['pockets'], g: 'm' }],
+  ['hakamastr', 'Хакама в полоску', 'Striped hakama', { t: 'hakama', f: ['pleats', 'stripe'], g: 'm' }],
+  ['tutu', 'Пышная юбка', 'Puffy skirt', { t: 'skirt', f: ['frill', 'pleats'], g: 'f' }],
+  ['schoolskirt', 'Школьная юбка', 'School skirt', { t: 'skirt', f: ['plaid', 'socks'], g: 'f' }],
+  ['denimskirt', 'Джинсовая юбка', 'Denim skirt', { t: 'skirt', f: ['stitch'], g: 'f' }],
+  ['flare', 'Клёш', 'Flares', { t: 'wide', f: ['stitch'], g: 'f' }],
+  ['redhakama', 'Красная хакама', 'Red hakama', { t: 'hakama', f: ['pleats'], g: 'f' }]
 ];
 
 // ---------- Обувь: 16 форм ----------
@@ -158,6 +200,7 @@ const FACE_NAMES = {
 
 // Вкладки редактора: форма + цвет прямо рядом
 const CUSTOM = [
+  { key: 'gender', ru: 'Пол', en: 'Body', list: GENDERS },
   { key: 'race', ru: 'Раса', en: 'Race', list: RACES },
   { key: 'skin', ru: 'Кожа', en: 'Skin', colorKey: 'skin', colors: SKIN },
   { key: 'eyes', ru: 'Глаза', en: 'Eyes', list: EYES, colorKey: 'eyeColor', colors: EYE_C },
@@ -170,14 +213,20 @@ const CUSTOM = [
 ];
 const byId = list => Object.fromEntries(list.map(x => [x[0], x[3] || {}]));
 const HAIR_P = byId(HAIRS), TOP_P = byId(TOPS), BOT_P = byId(BOTTOMS), SHOE_P = byId(SHOES);
+// подходит ли вещь полу (вещи без пометки подходят всем)
+const fitsGender = (item, gender) => !item[3] || !item[3].g || item[3].g === gender;
 
 function randomLook(seed) {
   const r = seed == null ? Math.random : mulberry(seed);
   const pick = a => a[Math.floor(r() * a.length)];
+  const gender = r() < .5 ? 'f' : 'm', fit = list => list.filter(x => fitsGender(x, gender));
+  // девушкам чаще длинные волосы и юбки, парням — короткие стрижки и брюки
+  const hairs = fit(HAIRS).filter(h => h[0] !== 'bald' && (gender === 'f' ? true : !(h[3].back > 20) || r() < .3));
+  const bots = fit(BOTTOMS).filter(b => gender === 'f' || !/skirt|kilt|tights|frill/.test(b[0]));
   return {
-    race: pick(RACES)[0], skin: pick(SKIN.slice(0, 9)), eyes: pick(EYES)[0], eyeColor: pick(EYE_C),
-    hair: pick(HAIRS.slice(0, 25))[0], hairColor: pick(HAIR_C), top: pick(TOPS)[0], topColor: pick(CLOTH_C),
-    bottom: pick(BOTTOMS)[0], bottomColor: pick(CLOTH_C), shoes: pick(SHOES)[0], shoeColor: pick(SHOE_C),
+    gender, race: pick(RACES)[0], skin: pick(SKIN.slice(0, 9)), eyes: pick(EYES)[0], eyeColor: pick(EYE_C),
+    hair: pick(hairs)[0], hairColor: pick(HAIR_C), top: pick(fit(TOPS).filter(x => gender === 'f' || !/dress|maid|crop|qipao/.test(x[0])))[0], topColor: pick(CLOTH_C),
+    bottom: pick(bots)[0], bottomColor: pick(CLOTH_C), shoes: pick(SHOES.filter(x => gender === 'f' || x[0] !== 'heels'))[0], shoeColor: pick(SHOE_C),
     head: r() < .5 ? 'none' : pick(HEADS), headColor: pick(ACC_C), face: r() < .75 ? 'none' : pick(FACES), faceColor: pick(ACC_C)
   };
 }
@@ -185,6 +234,7 @@ function randomLook(seed) {
 function normalizeLook(l) {
   const d = randomLook(7), out = { ...d, ...(l || {}) };
   const ok = (list, v) => list.some(x => (Array.isArray(x) ? x[0] : x) === v);
+  if (!ok(GENDERS, out.gender)) out.gender = 'f';
   if (!ok(RACES, out.race)) out.race = 'human';
   if (!ok(EYES, out.eyes)) out.eyes = 'round';
   if (!ok(HAIRS, out.hair)) out.hair = d.hair;
@@ -270,7 +320,7 @@ function drawCharacter(look, pose = {}) {
   if (race === 'bunny') { rect(19, 26, 21, 28, '#ffffff'); set(21, 28, '#e3e3ee'); }
 
   // ================= 4. Ноги и низ =================
-  const legY0 = 28, legY1 = 35;
+  const legY0 = 28, legY1 = 35, male = look.gender === 'm';
   // кожа ног (под одеждой)
   for (let y = legY0; y <= legY1; y++) { rect(12, y, 14, y, S.b); rect(17, y, 19, y, S.b); set(15, y, S.s); set(16, y, S.s); set(14, y, S.s); set(19, y, S.s); }
   const bt = bp.t, fe = bp.f || [];
@@ -302,6 +352,7 @@ function drawCharacter(look, pose = {}) {
   }
   // детали низа
   if (fe.includes('stitch')) for (let y = 28; y <= 35; y++) { if (get(13, y)) set(13, y, y % 2 ? B.l : B.b); }
+  if (fe.includes('crease')) for (let y = 29; y <= 35; y++) { if (get(13, y)) set(13, y, B.b); if (get(18, y)) set(18, y, B.l); }
   if (fe.includes('pockets')) { rect(11, 30, 12, 31, B.s); rect(19, 30, 20, 31, B.s); set(11, 30, B.d); set(20, 30, B.d); }
   if (fe.includes('cuffs')) { rect(12, 35, 14, 35, B.d); rect(17, 35, 19, 35, B.d); }
   if (fe.includes('stripe')) for (let y = 28; y <= 34; y++) { set(12, y, '#f2eee8'); set(19, y, '#f2eee8'); }
@@ -310,6 +361,9 @@ function drawCharacter(look, pose = {}) {
   if (fe.includes('tights')) for (let y = 32; y <= 35; y++) { rect(12, y, 14, y, '#2b2b3a'); rect(17, y, 19, y, '#2b2b3a'); set(12, y, '#3d3d52'); set(17, y, '#3d3d52'); }
   if (fe.includes('socks')) for (let y = 32; y <= 35; y++) { rect(12, y, 14, y, y === 32 ? B.b : '#f2eee8'); rect(17, y, 19, y, y === 32 ? B.b : '#f2eee8'); set(14, y, '#d6d2dc'); set(19, y, '#d6d2dc'); }
   if (fe.includes('straps')) { for (let y = 20; y <= 26; y++) { set(13, y + up, B.b); set(18, y + up, B.b); } rect(13, 24 + up, 18, 26 + up, B.b); set(13, 21 + up, GOLD); set(18, 21 + up, GOLD); }
+
+  // бёдра у девушки чуть шире
+  if (!male) for (let y = 27; y <= 29; y++) { const l = get(12, y), r = get(19, y); if (l && !get(11, y)) set(11, y, l); if (r && !get(20, y)) set(20, y, r); }
 
   // ================= 5. Обувь =================
   const shoe = (x0, x1, flip) => {
@@ -338,12 +392,17 @@ function drawCharacter(look, pose = {}) {
 
   // ================= 6. Торс (верх) =================
   const len = tp.len || 27, fe2 = tp.f || [];
+  // Фигура: у парня шире плечи и грудь, у девушки плечи уже и тоньше талия
+  const torsoW = y => male ? (y <= 23 ? [11, 20] : [12, 19]) : (y === 19 ? [12, 19] : (y >= 23 && y <= 25) ? [13, 18] : [12, 19]);
   for (let y = 19; y <= len; y++) {
-    let x0 = y === 19 ? 11 : 12, x1 = y === 19 ? 20 : 19;
+    let [x0, x1] = torsoW(y);
     if (y > 27) { const w = Math.min(2, (y - 27 + 1) >> 1); x0 -= w; x1 += w; }
     for (let x = x0; x <= x1; x++) set(x, y + up, x <= x0 + 1 ? T.l : x >= x1 - 1 ? T.s : (y === len ? T.s : T.b));
   }
-  if (len < 27) for (let y = len + 1; y <= 27; y++) { rect(12, y + up, 19, y + up, S.b); set(19, y + up, S.s); }   // открытый живот
+  if (len < 27) for (let y = len + 1; y <= 27; y++) { const [x0, x1] = torsoW(y); rect(x0, y + up, x1, y + up, S.b); set(x1, y + up, S.s); if (male && y === 26) { set(15, y + up, S.s); } }   // открытый живот
+  // объём груди: мягкая тень (у парня — грудные мышцы)
+  if (male) { set(13, 22 + up, T.s); set(14, 22 + up, T.s); set(17, 22 + up, T.s); set(18, 22 + up, T.s); set(15, 23 + up, T.s); }
+  else { set(14, 21 + up, T.l); set(17, 21 + up, T.l); set(13, 22 + up, T.s); set(14, 22 + up, T.s); set(17, 22 + up, T.s); set(18, 22 + up, T.s); }
   // шея
   rect(14, 18 + up, 17, 18 + up, S.s);
   // ворот
@@ -381,6 +440,9 @@ function drawCharacter(look, pose = {}) {
   if (fx('cape')) { set(14, 19 + up, GOLD); set(17, 19 + up, GOLD); }
   if (fx('sash')) for (let k = 0; k < 8; k++) { set(12 + k, 19 + k + up, c2); set(13 + k, 19 + k + up, shade(c2, -.25)); }
   if (fx('fur')) for (let x = 11; x <= 20; x++) set(x, 19 + up, x % 2 ? '#fff4e6' : '#e8dcc8');
+  if (fx('plaid')) for (let y = 20; y <= len; y++) for (let x = 11; x <= 20; x++) if (get(x, y + up) && (x % 3 === 0 || y % 3 === 0) && x !== 15 && x !== 16) set(x, y + up, x % 3 === 0 && y % 3 === 0 ? T.d : T.s);
+  if (fx('dots')) for (const [x, y] of [[13, 21], [17, 22], [14, 24], [18, 25], [12, 26], [16, 27], [13, 29], [18, 30]]) if (y <= len && get(x, y + up)) set(x, y + up, c2);
+  if (fx('puff')) for (const y of [21, 24, 27]) for (let x = 10; x <= 21; x++) if (get(x, y + up)) set(x, y + up, T.s);
   if (fx('cuffs')) { /* рисуются вместе с руками */ }
 
   // ================= 7. Руки =================
@@ -403,7 +465,14 @@ function drawCharacter(look, pose = {}) {
       if (sleeve && tp.sl === 3 && k >= 4) set(side < 0 ? px[0][0] - 1 : px[px.length - 1][0] + 1, px[0][1] + up, T.s);    // широкий рукав
     });
   };
-  const down = (x) => Array.from({ length: 10 }, (_, k) => [[x, 19 + k], [x + 1, 19 + k]]);
+  // рука вниз; у парня на плече и бицепсе на пиксель шире
+  const down = (x, side) => Array.from({ length: 10 }, (_, k) => {
+    const p = [[x, 19 + k], [x + 1, 19 + k]];
+    if (male && k >= 1 && k <= 4) side < 0 ? p.unshift([x - 1, 19 + k]) : p.push([x + 2, 19 + k]);
+    return p;
+  });
+  const LX = male ? 9 : 10, RX = male ? 21 : 20;
+  let lateHand = null;
   if (armUp) {
     arm(Array.from({ length: 10 }, (_, k) => [[9 - (k > 6 ? 0 : 0), 19 - k], [10, 19 - k]]).map((p, k) => k < 2 ? [[10, 19 - k], [11, 19 - k]] : p), -1);
     arm(Array.from({ length: 10 }, (_, k) => [[21, 19 - k], [22, 19 - k]]).map((p, k) => k < 2 ? [[20, 19 - k], [21, 19 - k]] : p), 1);
@@ -412,7 +481,18 @@ function drawCharacter(look, pose = {}) {
     // правая рука держится за левое плечо
     arm([[[20, 19], [21, 19]], [[20, 20], [21, 20]], [[20, 21], [21, 21]], [[19, 22], [19, 23]], [[18, 22], [18, 23]], [[17, 22], [17, 23]],
          [[16, 22], [16, 23]], [[15, 22], [15, 23]], [[14, 22], [14, 23]], [[13, 22], [13, 23]], [[12, 21], [12, 22]], [[11, 21], [11, 22]]], 1);
-  } else { arm(down(10), -1); arm(down(20), 1); }
+  } else if (pose.arms === 'hair') {
+    // поправляет волосы: правая рука согнута, ладонь у головы
+    arm(down(LX, -1), -1);
+    const steps = [[[RX, 19], [RX + 1, 19]], [[RX + 1, 18], [RX + 2, 18]], [[RX + 2, 17], [RX + 3, 17]], [[RX + 2, 16], [RX + 3, 16]],
+      [[RX + 2, 15], [RX + 3, 15]], [[RX + 2, 14], [RX + 3, 14]], [[RX + 1, 13], [RX + 2, 13]], [[RX + 1, 12], [RX + 2, 12]]];
+    arm(steps, 1); lateHand = steps.slice(-2);
+  } else if (pose.arms === 'hips') {
+    // руки на поясе (уверенная стойка)
+    const hip = (x, s) => [[[x, 19], [x + 1, 19]], [[x, 20], [x + 1, 20]], [[x - s, 21], [x + 1 - s, 21]], [[x - s, 22], [x + 1 - s, 22]],
+      [[x - s, 23], [x + 1 - s, 23]], [[x, 24], [x + 1, 24]], [[x + s, 25], [x + 1 + s, 25]], [[x + s, 26], [x + 1 + s, 26]]];
+    arm(hip(LX, 1), -1); arm(hip(RX, -1), 1);
+  } else { arm(down(LX, -1), -1); arm(down(RX, 1), 1); }
 
   // ================= 8. Голова =================
   const headRows = { 6: [12, 19], 7: [11, 20], 17: [12, 19], 16: [11, 20] };
@@ -427,6 +507,7 @@ function drawCharacter(look, pose = {}) {
   const face = pose.face, ec = tones(look.eyeColor), lash = '#2a1f2e';
   const eye = (x, mirror) => {
     const st = look.eyes, inner = mirror ? x : x + 1, outer = mirror ? x + 1 : x;
+    if (face === 'bliss') { set(x, 14 + up, lash); set(x + 1, 14 + up, lash); set(outer, 13 + up, lash); return; }
     if (pose.blink || face === 'happy') {
       if (face === 'happy') { set(x, 13 + up, lash); set(x + 1, 13 + up, lash); set(outer, 14 + up, lash); }
       else { set(x, 14 + up, lash); set(x + 1, 14 + up, lash); }
@@ -456,6 +537,7 @@ function drawCharacter(look, pose = {}) {
   const mouth = '#9c4a4a';
   if (face === 'hurt') { set(15, 16 + up, mouth); set(16, 16 + up, mouth); set(15, 15 + up, '#5a2430'); }
   else if (face === 'wince') { set(14, 16 + up, mouth); set(15, 15 + up, mouth); set(16, 16 + up, mouth); set(17, 15 + up, mouth); }
+  else if (face === 'bliss') { set(15, 16 + up, mouth); set(16, 16 + up, mouth); set(14, 15 + up, mouth); set(17, 15 + up, mouth); }
   else if (face === 'happy') { set(15, 15 + up, mouth); set(16, 15 + up, mouth); set(15, 16 + up, '#e86f7a'); set(16, 16 + up, '#e86f7a'); }
   else set(16, 16 + up, mouth);
   // румянец
@@ -609,8 +691,11 @@ function drawCharacter(look, pose = {}) {
   // нимб ангела висит над головой и покачивается
   if (race === 'angel' && hk !== 'halo') { const hy = [0, 0, -1, -1, -1, 0, 0, 0][a] + (hk === 'none' ? 1 : -1); rect(12, hy + up, 19, hy + up, GOLD); set(11, hy + 1 + up, GOLD); set(20, hy + 1 + up, GOLD); rect(12, hy + 2 + up, 19, hy + 2 + up, shade(GOLD, -.2)); set(13, hy + up, '#fff6c9'); }
 
+  // ладонь поверх волос (поза «поправляет причёску»)
+  if (lateHand) lateHand.forEach(px => px.forEach(([x, y], j) => set(x, y + up, j === 0 ? S.b : S.s)));
+
   // ================= 14. Поза на колене =================
-  let G2 = g;
+  let G2 = g.map(r => r.slice());
   if (pose.kneel) {
     G2 = Array.from({ length: CH }, () => Array(CW).fill(null));
     const legStart = 28 + OY + hop, keep = [28, 30, 32, 34, 35].map(y => y + OY + hop);
@@ -618,6 +703,12 @@ function drawCharacter(look, pose = {}) {
     keep.forEach((sy, k) => { const ty = legStart + 3 + k; if (ty >= CH || sy >= CH) return;
       for (let x = 0; x < CW; x++) { const c = g[sy][x]; if (!c) continue; const nx = k >= 2 ? (x < 16 ? x - 1 : x + 1) : x; if (nx >= 0 && nx < CW) G2[ty][nx] = c; } });
     for (let y = 36 + OY + hop; y < CH; y++) for (let x = 0; x < CW; x++) if (g[y] && g[y][x]) { const nx = x < 16 ? x - 1 : x + 1; if (nx >= 0 && nx < CW && !G2[y][nx]) G2[y][nx] = g[y][x]; }
+  }
+
+  // смена стойки: верх тела чуть смещается вбок
+  if (pose.lean && !pose.kneel) {
+    const hipY = 27 + OY + hop, d = pose.lean > 0 ? 1 : -1;
+    for (let y = 0; y < hipY && y < CH; y++) { const row = G2[y], nr = Array(CW).fill(null); for (let x = 0; x < CW; x++) if (row[x]) { const nx = x + d; if (nx >= 0 && nx < CW) nr[nx] = row[x]; } G2[y] = nr; }
   }
 
   // ================= 15. Контур и вывод =================
@@ -675,4 +766,32 @@ function badgeHTML(b) {
   if (b.star > 0) h += `<span class="badge star" title="★"><img src="${STAR_URL}" alt=""><i>${b.star}</i></span>`;
   if (b.flame > 0) h += `<span class="badge flame" title="🔥"><img src="${FLAME_URL}" alt=""><i>${b.flame}</i></span>`;
   return h;
+}
+
+// ===== Пиксельные эмодзи для ника =====
+// В нике хранится обычный эмодзи (🍓), а на экране он рисуется пиксельной картинкой.
+const NICK_EMOJI = {
+  '🍓': [['...GG....', '..GGGG...', '.RRGGRR..', 'RRWRRRRR.', 'RRRRRWRR.', 'RWRRRRRR.', '.RRRWRR..', '..RRRR...', '...RR....'], { G: '#4caf50', R: '#e8364f', W: '#ffe6a0' }],
+  '🌸': [['...PP....', '..PLLP...', 'PP.PP.PP.', 'PLPYYPLP.', '.PPYYPP..', '.PLPPLP..', 'PLP..PLP.', 'PP....PP.', '.........'], { P: '#ff8fbf', L: '#ffd1e4', Y: '#f1c84b' }],
+  '💮': [['.........', '....P....', '...PLP...', '..PLLLP..', '..PLLLP..', '...PLP...', '....P....', '.........', '.........'], { P: '#ff8fbf', L: '#ffe3ef' }],
+  '🌼': [['...YY....', '..YLLY...', 'YY.YY.YY.', 'YLYOOYLY.', '.YYOOYY..', '.YLYYLY..', 'YLY..YLY.', 'YY....YY.', '.........'], { Y: '#f6c63c', L: '#fff1a8', O: '#e8833a' }],
+  '⭐': [['....Y....', '...YLY...', 'YYYYLYYYY', '.YLLLLLY.', '..YLLLY..', '..YLYLY..', '.YLY.YLY.', '.YY...YY.', '.........'], { Y: '#f2b81e', L: '#ffe680' }],
+  '🌙': [['...YYY...', '..YLY....', '.YLY.....', '.YLY.....', '.YLY.....', '.YLLY....', '..YLLYYY.', '...YYYY..', '.........'], { Y: '#f2c14e', L: '#fff1a8' }],
+  '💖': [['.RR...RR.', 'RLLR.RLLR', 'RLWRRRLWR', 'RLLLLLLLR', '.RLLLLLR.', '..RLLLR..', '...RLR...', '....R....', '.........'], { R: '#e0457b', L: '#ff8fbf', W: '#ffffff' }],
+  '🐱': [['K.......K', 'KK.....KK', 'KWWWWWWWK', 'WWKWWWKWW', 'WWWWWWWWW', 'WPWWKWWPW', '.WWKWKWW.', '..WWWWW..', '.........'], { K: '#3b2f3a', W: '#f5f0f2', P: '#ffb3c7' }],
+  '🦊': [['O.......O', 'OO.....OO', 'OOOOOOOOO', 'OOKOOOKOO', 'WOOOOOOOW', '.WWOKOWW.', '..WWWWW..', '...WWW...', '.........'], { O: '#e8833a', K: '#2a1f2e', W: '#fff4e6' }],
+  '🍙': [['...WWW...', '..WWWWW..', '.WWWWWWW.', '.WWWWWWW.', 'WWWWWWWWW', 'WWWNNNWWW', 'WWWNNNWWW', '.WWNNNWW.', '.........'], { W: '#f7f4ee', N: '#24302a' }],
+  '🍡': [['......B..', '.....PP..', '....PPPP.', '...WWPP..', '..WWWW...', '.GGWW....', 'GGGG.....', '.GG......', 'B........'], { P: '#ff9fc4', W: '#f7f4ee', G: '#8fd07a', B: '#c9a46a' }],
+  '👑': [['Y...Y...Y', 'YY.YYY.YY', 'YYYYYYYYY', 'YRYYBYYRY', 'YYYYYYYYY', 'LLLLLLLLL', '.........', '.........', '.........'], { Y: '#f2c14e', L: '#c9963a', R: '#e8364f', B: '#4f8fe0' }],
+  '🍵': [['..S.S....', '...S.S...', 'WWWWWWW..', 'WGGGGGWWW', 'WGGGGGW.W', 'WWWWWWWWW', '.WWWWW...', '..WWW....', '.........'], { W: '#f2eee8', G: '#7cb85a', S: '#cfd6e0' }],
+  '🎐': [['....K....', '...BBB...', '..BLLLB..', '..BLLLB..', '..BBBBB..', '....K....', '....R....', '....R....', '....R....'], { K: '#3b2f3a', B: '#5aa8ff', L: '#cfe6ff', R: '#e8364f' }]
+};
+const NICK_EMOJI_URL = Object.fromEntries(Object.entries(NICK_EMOJI).map(([k, [rows, pal]]) => [k, iconURL(rows, pal)]));
+const EMOJI_RE = new RegExp('(' + Object.keys(NICK_EMOJI).map(e => e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gu');
+// ник не длиннее 14 символов (эмодзи считается за один)
+function cutNick(s) { return Array.from(String(s == null ? '' : s)).slice(0, 14).join('') || '?'; }
+// безопасный HTML ника: текст экранируется, эмодзи заменяются пиксельными картинками
+function nickHTML(s) {
+  const e = String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  return e.replace(EMOJI_RE, m => `<img class="nemo" src="${NICK_EMOJI_URL[m]}" alt="${m}">`);
 }

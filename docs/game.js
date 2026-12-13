@@ -7,7 +7,7 @@
 //   follow  — ты зашёл в чужую комнату: браузер показывает то,
 //             что присылает хост, и отправляет ему твои ответы.
 // =====================================================================
-const LIVES = 3, TURN_TIME = 13000;
+const LIVES = 3, TURN_TIME = 15000;
 // сколько ходов держится одна категория: 4, а если игроков 5 или 6, то 5 или 6
 const turnsPerCategory = () => Math.max(4, G.players.length);
 
@@ -37,7 +37,7 @@ function botSays() {
   if (!G || G.mode !== 'offline' || Math.random() > .25) return;
   const bots = G.players.filter(p => p.bot && !p.dead); if (!bots.length) return;
   const b = bots[Math.random() * bots.length | 0], lines = t('botChat');
-  setTimeout(() => log(`<b>${esc(b.name)}:</b> ${esc(lines[Math.random() * lines.length | 0])}`), 500 + Math.random() * 1200);
+  setTimeout(() => log(`<b>${nickHTML(b.name)}:</b> ${esc(lines[Math.random() * lines.length | 0])}`), 500 + Math.random() * 1200);
 }
 
 // ===== Вопрос: окно вырастает из точки, текст печатается =====
@@ -85,9 +85,10 @@ $('answerForm').addEventListener('submit', e => { e.preventDefault(); const v = 
 
 // ===== Ход бота: чаще знает частые ответы, иногда ошибается =====
 async function botAnswer() {
-  await sleep(1000 + Math.random() * 2400);
-  if (Math.random() < .14) { const f = t('botFail'); return Math.random() < .5 ? '' : f[Math.random() * f.length | 0]; }
-  const r = Math.random(), want = r < .34 ? 0 : r < .6 ? 1 : r < .8 ? 2 : r < .94 ? 3 : 4;
+  await sleep(1400 + Math.random() * 3600);
+  // боты стали сильнее: реже ошибаются и чаще знают редкие ответы
+  if (Math.random() < .07) { const f = t('botFail'); return Math.random() < .5 ? '' : f[Math.random() * f.length | 0]; }
+  const r = Math.random(), want = r < .18 ? 0 : r < .4 ? 1 : r < .66 ? 2 : r < .89 ? 3 : 4;
   for (const tier of [want, 0, 1, 2, 3, 4]) {
     const free = G.cat.answers.filter(a => a.tier === tier && !G.used.has(a.id));
     if (free.length) { const a = free[Math.random() * free.length | 0]; return a[LANG]; }
@@ -107,6 +108,15 @@ function waitRemote(p) {
 }
 
 // ===== Показ хода (одинаковый для всех режимов) =====
+// ===== Полоска моих ответов: каждый кусочек — цвет редкости (серый промах — тёмный) =====
+function addRarity(tier, text) {
+  const fill = $('rarityFill'), seg = document.createElement('i');
+  if (tier < 0) { seg.className = 'miss'; seg.title = '✕ ' + text; }
+  else { const R = Scene.theme.rarity[tier]; seg.style.background = R.color; seg.title = `${R.kanji} ${R.name} · ${text}`; }
+  fill.appendChild(seg);
+  const n = fill.children.length, wBar = $('rarityBar').clientWidth || 500;
+  fill.style.setProperty('--w', Math.min(30, (wBar - (n - 1) * 2) / n) + 'px');
+}
 function renderMyHearts() {
   const me = G.players[0];
   $('hearts').innerHTML = Array.from({ length: me.max }, (_, k) => `<img src="${k < me.lives ? HEART_URL : HEART_EMPTY_URL}" alt="">`).join('');
@@ -120,7 +130,7 @@ function beginTurn(i) {
   const p = G.players[i];
   if (window.Sfx) Sfx.play(p.me ? 'myturn' : 'turn');
   Scene.setTurn(i);
-  $('turnInfo').innerHTML = p.me ? t('yourTurn') : t('turnOf', { n: esc(p.name) });
+  $('turnInfo').innerHTML = p.me ? t('yourTurn') : t('turnOf', { n: nickHTML(p.name) });
   startTimer(TURN_TIME);
 }
 async function present(i, r) {
@@ -132,25 +142,26 @@ async function present(i, r) {
     p.score = r.score;
     if (p.me) countUp($('score'), p.score);
     Scene.bubble(i, shown, R);
-    if (window.Sfx) Sfx.play('correct', r.tier);
-    log(`<b>${esc(p.name)}:</b> ${esc(shown)} <span style="color:${R.color}">${R.kanji} ${R.name}</span>` +
+    if (window.Sfx && r.tier < 4) Sfx.play('correct', r.tier);
+    if (p.me) addRarity(r.tier, shown);
+    log(`<b>${nickHTML(p.name)}:</b> ${esc(shown)} <span style="color:${R.color}">${R.kanji} ${R.name}</span>` +
       (r.fix && shown !== r.text ? ` <small class="fix">✎ ${esc(r.text)}</small>` : '') + (r.wiki ? ` <small class="fix">${t('wikiOk')}</small>` : ''));
-    if (r.tier === 4) { p.amaterasu = (p.amaterasu || 0) + 1; log(t('legendary', { n: esc(p.name) }), 'sys'); if (window.Sfx) Sfx.play('legend'); await Scene.ascend(i); }
+    if (r.tier === 4) { p.amaterasu = (p.amaterasu || 0) + 1; log(t('legendary', { n: nickHTML(p.name) }), 'sys'); if (window.Sfx) Sfx.play('legend'); await Scene.ascend(i); }
     else { Scene.sparkle(i, r.tier); await sleep(950); }
   } else {
     const why = t(['timeout', 'dup', 'wrong'].includes(r.why) ? r.why : 'wrong');
     Scene.bubble(i, r.text || '…', { name: why, color: '#ff9b9b' }, true);
     if (window.Sfx) Sfx.play('wrong');
-    log(`<b>${esc(p.name)}:</b> ${esc(r.text || '…')} (${why})`);
+    if (p.me) addRarity(-1, r.text || '…');
+    log(`<b>${nickHTML(p.name)}:</b> ${esc(r.text || '…')} (${why})`);
     await sleep(350);
-    if (window.Sfx) setTimeout(() => Sfx.play('slash'), 480);
     await Scene.pierce(i);
     if (gid !== gameId) return;
     p.lives = r.lives; p.cache = null; Scene.updateTags();
     if (window.Sfx) Sfx.play('heart');
     if (p.me) { renderMyHearts(); $('hearts').classList.remove('hit'); void $('hearts').offsetWidth; $('hearts').classList.add('hit'); }
     if (r.dead) {
-      p.dead = true; log(t('out', { n: esc(p.name) }), 'sys'); if (window.Sfx) Sfx.play('out');
+      p.dead = true; log(t('out', { n: nickHTML(p.name) }), 'sys'); if (window.Sfx) Sfx.play('out');
       await Scene.eliminate(i);
       $('alive').textContent = G.players.filter(x => !x.dead).length + '/' + G.players.length;
     }
@@ -230,7 +241,7 @@ function gameMessage(m) {
 // игрок вышел из онлайн-комнаты
 function gameLeft(id) {
   if (!G) return; (G.left = G.left || new Set()).add(id);
-  const p = G.players.find(x => x.id === id); if (p) log(t('leftGame', { n: esc(p.name) }), 'sys');
+  const p = G.players.find(x => x.id === id); if (p) log(t('leftGame', { n: nickHTML(p.name) }), 'sys');
   if (remoteWait && remoteWait.id === id) remoteWait.done('');
 }
 
@@ -239,7 +250,7 @@ function finish(winIdx) {
   if (!G || G.over) return; G.over = true;
   Scene.idle(); $('turnInfo').textContent = ''; stopTimer();
   const win = G.players[winIdx] || G.players[0], mine = G.players[0];
-  $('overTitle').textContent = win.me ? t('win') : t('winner', { n: win.name });
+  $('overTitle').innerHTML = win.me ? esc(t('win')) : t('winner', { n: nickHTML(win.name) });
   $('overText').textContent = t('yourScore', { s: mine.score });
   $('btnAgain').classList.toggle('hidden', G.mode !== 'offline');
   $('over').classList.remove('hidden');
@@ -261,9 +272,9 @@ async function startRound(roster, opts = {}) {
   };
   inbox.length = 0;
   Scene.setPlayers(G.players);
-  $('log').innerHTML = ''; $('score').textContent = 0; $('alive').textContent = n + '/' + n; renderMyHearts();
+  $('log').innerHTML = ''; $('rarityFill').innerHTML = ''; $('score').textContent = 0; $('alive').textContent = n + '/' + n; renderMyHearts();
   $('answer').placeholder = t('waitStart'); $('answer').disabled = true; $('send').disabled = true; $('turnInfo').textContent = '';
-  G.players.forEach(p => log(t('joined', { n: esc(p.name) })));
+  G.players.forEach(p => log(t('joined', { n: nickHTML(p.name) })));
   if (mode !== 'follow') runEngine();
 }
 function stopRound() { gameId++; if (answerResolve) answerResolve(null); if (remoteWait) remoteWait.done(''); inbox.length = 0; G = null; }
@@ -278,12 +289,12 @@ $('pinBg').onchange = e => { try { e.target.checked ? localStorage.setItem('hana
 $('motion').onchange = e => Scene.setParallax(e.target.checked);
 $('chatForm').addEventListener('submit', e => {
   e.preventDefault(); const v = $('chatInput').value.trim().slice(0, 80); if (!v || !G) return;
-  log(`<b>${esc(G.players[0].name)}:</b> ${esc(v)}`); $('chatInput').value = '';
+  log(`<b>${nickHTML(G.players[0].name)}:</b> ${esc(v)}`); $('chatInput').value = '';
   if (G.send) G.send({ t: 'chat', id: G.myId, text: v }); else botSays();
 });
 function chatFrom(id, text) {
   if (!G) return; const p = G.players.find(x => x.id === id); if (!p) return;
-  log(`<b>${esc(p.name)}:</b> ${esc(String(text).slice(0, 80))}`);
+  log(`<b>${nickHTML(p.name)}:</b> ${esc(String(text).slice(0, 80))}`);
 }
 // Тест эффектов с клавиатуры (только с ботами): L = лучший ответ, K = удар
 addEventListener('keydown', e => {

@@ -97,7 +97,7 @@ function onMembers(r, list) {
   if (sig === r.sig) return;
   r.sig = sig;
   emptySeats(r.max);
-  seated.forEach((m, i) => fillSeat($('seats').children[i], { name: String(m.name || '?').slice(0, 14), look: normalizeLook(m.look), badges: m.badges, me: m.id === MY_ID }));
+  seated.forEach((m, i) => fillSeat($('seats').children[i], { name: cutNick(m.name), look: normalizeLook(m.look), badges: m.badges, me: m.id === MY_ID }));
   if (r.host) {
     if (lobbyCh) lobbyCh.track({ code: r.code, host: profile.nick, count: seated.length, max: r.max });
     $('btnStart').disabled = seated.length < 2;
@@ -111,7 +111,7 @@ $('btnStart').onclick = () => { if (room && room.host) startOnline(room); };
 function startOnline(r) {
   if (room !== r || r.started || r.members.length < 2) return;
   r.started = true; clearTimeout(r.countdown);
-  const roster = r.members.map(m => ({ id: m.id, name: String(m.name || '?').slice(0, 14), look: normalizeLook(m.look), badges: m.badges }));
+  const roster = r.members.map(m => ({ id: m.id, name: cutNick(m.name), look: normalizeLook(m.look), badges: m.badges }));
   r.roster = roster;
   const cats = shuffle(CATEGORIES.map((c, k) => k));
   roomCh.send({ t: 'start', roster, cats });
@@ -122,7 +122,7 @@ function startOnline(r) {
 function onRoomMsg(r, m) {
   if (room !== r || !m || typeof m !== 'object') return;
   if (m.t === 'start' && !r.host && !r.started) {
-    const roster = (Array.isArray(m.roster) ? m.roster : []).slice(0, 6).map(p => ({ id: String(p.id), name: String(p.name || '?').slice(0, 14), look: normalizeLook(p.look), badges: p.badges }));
+    const roster = (Array.isArray(m.roster) ? m.roster : []).slice(0, 6).map(p => ({ id: String(p.id), name: cutNick(p.name), look: normalizeLook(p.look), badges: p.badges }));
     const me = roster.findIndex(p => p.id === MY_ID);
     if (me < 0) { $('roomStatus').textContent = t('roomStarted'); return; }
     const cats = (Array.isArray(m.cats) ? m.cats : []).filter(k => Number.isInteger(k) && CATEGORIES[k]);

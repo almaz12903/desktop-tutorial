@@ -28,6 +28,7 @@
   </div>
   <div id="flash"></div>
   <div id="zan"></div>
+  <div id="blessVig"></div>
 
   <div id="ui">
     <div id="topLeft">
@@ -56,6 +57,8 @@
       </div>
       <button id="send" data-t="answer" disabled></button>
     </form>
+    <!-- полоска моих ответов: каждый кусочек окрашен в цвет редкости -->
+    <div id="rarityBar"><div id="rarityFill"></div></div>
   </div>
 
   <div class="modal hidden" id="menu">
@@ -113,14 +116,22 @@
 
   <!-- главный экран -->
   <section class="screen on" id="scrMain">
-    <div class="logo"><span>H</span><span>A</span><span>N</span><span>A</span><span>M</span><span>I</span></div>
-    <p class="tag" data-t="tagline"></p>
-    <div class="hero"><canvas id="heroChar" width="32" height="40"></canvas><b><span id="heroName"></span><span id="heroBadges"></span></b></div>
-    <nav class="mainNav">
-      <button class="lb primary" id="goPlay" data-t="play"></button>
-      <button class="lb" id="goChar" data-t="character"></button>
-      <button class="lb" id="goTop" data-t="leaderboard"></button>
-    </nav>
+    <div class="mainLeft">
+      <div class="logo"><span>H</span><span>A</span><span>N</span><span>A</span><span>M</span><span>I</span></div>
+      <p class="tag" data-t="tagline"></p>
+      <div class="hero"><canvas id="heroChar" width="32" height="40"></canvas><b><span id="heroName"></span><span id="heroBadges"></span></b></div>
+      <nav class="mainNav">
+        <button class="lb primary" id="goPlay" data-t="play"></button>
+        <button class="lb" id="goChar" data-t="character"></button>
+      </nav>
+    </div>
+    <!-- лидерборд: всегда открыт справа -->
+    <aside class="topPanel" id="topPanel">
+      <div class="topHead"><h3 data-t="leaderboard"></h3><button class="icon" id="topRefresh" title="↻">↻</button></div>
+      <div class="podiumTop" id="podiumTop"></div>
+      <div class="topTable" id="topTable"></div>
+      <p class="muted" id="topNote" data-t="topNote"></p>
+    </aside>
   </section>
 
   <!-- выбор количества игроков -->
@@ -157,21 +168,14 @@
     <button class="lb ghost" data-back data-t="back"></button>
   </section>
 
-  <!-- лидерборд -->
-  <section class="screen" id="scrTop">
-    <h2 data-t="leaderboard"></h2>
-    <div class="podiumTop" id="podiumTop"></div>
-    <div class="topTable" id="topTable"></div>
-    <p class="muted" id="topNote" data-t="topNote"></p>
-    <button class="lb ghost" data-back data-t="back"></button>
-  </section>
 
   <!-- редактор персонажа -->
   <section class="screen" id="scrChar">
     <div class="editor">
       <div class="preview">
         <div class="podium"><canvas id="bigChar" width="32" height="40"></canvas></div>
-        <input id="nick" maxlength="14" data-tph="nickPh" autocomplete="off">
+        <input id="nick" maxlength="28" data-tph="nickPh" autocomplete="off">
+        <div class="emojiRow" id="emojiRow"></div>
         <div class="row2"><button class="lb small" id="btnRandom" data-t="random"></button><button class="lb small primary" id="btnSave" data-t="save"></button></div>
         <p class="count" id="optCount"></p>
         <div class="badgeOpts">

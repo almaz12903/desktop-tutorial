@@ -32,7 +32,7 @@ let navStack = ['scrMain'];
 function show(id, push = true) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
   if (push) navStack.push(id);
-  if (id === 'scrMain') renderMain();
+  if (id === 'scrMain') { renderMain(); if (window.refreshTop) refreshTop(); }
   if (id === 'scrChar') renderEditor();
   if (window.onScreen) onScreen(id);
 }
@@ -49,7 +49,7 @@ window.onLangChange = () => {
 // ===== Главный экран =====
 let heroAnim = 0;
 function renderMain() {
-  $('heroName').textContent = profile.nick;
+  $('heroName').innerHTML = nickHTML(profile.nick);
   $('heroBadges').innerHTML = badgeHTML(myBadges());
   paint($('heroChar'), profile.look);
 }
@@ -82,7 +82,7 @@ function fillSeat(s, r) {
   if (window.Sfx) Sfx.play('join');
   s.className = 'seat filled' + (r.me ? ' me' : '');
   s.innerHTML = '<canvas width="32" height="40"></canvas><b></b><span class="sb"></span>';
-  s.querySelector('b').textContent = r.name; s.querySelector('.sb').innerHTML = badgeHTML(r.badges);
+  s.querySelector('b').innerHTML = nickHTML(r.name); s.querySelector('.sb').innerHTML = badgeHTML(r.badges);
   paint(s.querySelector('canvas'), r.look);
 }
 function emptySeats(n) {
@@ -132,46 +132,90 @@ $('btnAgain').onclick = () => { $('over').classList.add('hidden'); openRoomFromG
 async function openRoomFromGame() { await backToLobby(); openRoom(lastN); }
 
 // ===== Редактор персонажа =====
-// Во вкладке сверху цвета, ниже формы: каждая форма сразу показана в выбранном цвете
-let tab = 'race';
+// Вкладки сверху; в каждой: цвета (маленькие кружки) и формы, уже показанные в выбранном цвете.
+// Список фильтруется по полу. При выборе ничего не перестраивается, поэтому экран не прыгает.
+let tab = 'gender';
+const tabList = c => c.list ? c.list.filter(x => c.key === 'gender' || c.key === 'race' || fitsGender(x, profile.look.gender)) : null;
 function renderEditor() {
   const L = profile.look;
   $('nick').value = profile.nick;
   paint($('bigChar'), L);
-  $('optCount').textContent = `${optionCount()} ${t('options')} · ${t('combos')}`;
+  $('optCount').textContent = `${optionCount()} ${t('options')}`;
   $('showStar').checked = !!L.show.star; $('showFlame').checked = !!L.show.flame;
-  $('showStarL').innerHTML = `${t('showStar')} <img class="ico" src="${STAR_URL}" alt=""> ${profile.stats.amaterasu}`;
-  $('showFlameL').innerHTML = `${t('showFlame')} <img class="ico" src="${FLAME_URL}" alt=""> ${profile.stats.streak}`;
+  $('showStarL').innerHTML = `<img class="ico" src="${STAR_URL}" alt=""> ${profile.stats.amaterasu}`;
+  $('showFlameL').innerHTML = `<img class="ico" src="${FLAME_URL}" alt=""> ${profile.stats.streak}`;
+  $('showStar').parentElement.title = t('showStar'); $('showFlame').parentElement.title = t('showFlame');
   $('tabs').innerHTML = CUSTOM.map(c => `<button data-k="${c.key}" class="${c.key === tab ? 'on' : ''}">${c[LANG]}</button>`).join('');
-  $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { tab = b.dataset.k; renderEditor(); });
+  $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { tab = b.dataset.k; renderEditor(); $('choices').scrollTop = 0; });
+  $('emojiRow').innerHTML = Object.keys(NICK_EMOJI).map(e => `<button type="button" data-e="${e}" title="${e}"><img src="${NICK_EMOJI_URL[e]}" alt="${e}"></button>`).join('');
+  $('emojiRow').querySelectorAll('button').forEach(b => b.onclick = () => addEmoji(b.dataset.e));
   const c = CUSTOM.find(x => x.key === tab), box = $('choices');
-  box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
   let html = '';
   if (c.colors) {
     const cur = L[c.colorKey];
-    html += `<div class="swatches ${c.list ? '' : 'big'}">` + c.colors.map(col => `<button class="sw ${col === cur ? 'on' : ''}" data-c="${col}" style="background:${col}"></button>`).join('') + '</div>';
+    html += `<div class="swatches">` + c.colors.map(col => `<button class="sw ${col === cur ? 'on' : ''}" data-c="${col}" style="background:${col}"></button>`).join('') + '</div>';
   }
-  if (c.list) html += '<div class="optGrid">' + c.list.map(([id, ru, en]) => `<button class="opt ${id === L[c.key] ? 'on' : ''}" data-v="${id}"><canvas width="32" height="40"></canvas><span>${LANG === 'ru' ? ru : en}</span></button>`).join('') + '</div>';
+  const list = tabList(c);
+  if (list) html += '<div class="optGrid">' + list.map(([id, ru, en]) => `<button class="opt ${id === L[c.key] ? 'on' : ''}" data-v="${id}"><canvas width="32" height="40"></canvas><span>${LANG === 'ru' ? ru : en}</span></button>`).join('') + '</div>';
   box.innerHTML = html;
-  box.querySelectorAll('.opt').forEach(b => paint(b.querySelector('canvas'), { ...L, [c.key]: b.dataset.v }));
-  box.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { L[c.key] = b.dataset.v; delete L.__ok; refreshEditor(); });
-  box.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { L[c.colorKey] = b.dataset.c; delete L.__ok; renderEditor(); });
+  paintThumbs();
+  box.querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
+    L[c.key] = b.dataset.v; delete L.__ok;
+    if (c.key === 'gender') fixGender();
+    refreshEditor();
+  });
+  box.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
+    L[c.colorKey] = b.dataset.c; delete L.__ok;
+    box.querySelectorAll('[data-c]').forEach(x => x.classList.toggle('on', x === b));
+    paintThumbs(); paint($('bigChar'), L);
+  });
 }
-// выбор формы: перерисовываем только рамку выбора и большого персонажа (без мигания списка)
+// миниатюры рисуем по очереди, чтобы не было подвисания
+let thumbJob = 0;
+function paintThumbs() {
+  const c = CUSTOM.find(x => x.key === tab), L = profile.look, job = ++thumbJob;
+  const btns = [...$('choices').querySelectorAll('.opt')];
+  let k = 0;
+  const step = () => {
+    if (job !== thumbJob) return;
+    const end = Math.min(btns.length, k + 12);
+    for (; k < end; k++) paint(btns[k].querySelector('canvas'), { ...L, [c.key]: btns[k].dataset.v, __ok: 0 });
+    if (k < btns.length) requestAnimationFrame(step);
+  };
+  step();
+}
+// после смены пола: вещи другого пола заменяем подходящими
+function fixGender() {
+  const L = profile.look;
+  [['hair', HAIRS], ['top', TOPS], ['bottom', BOTTOMS]].forEach(([k, list]) => {
+    const cur = list.find(x => x[0] === L[k]);
+    if (cur && !fitsGender(cur, L.gender)) L[k] = list.find(x => fitsGender(x, L.gender))[0];
+  });
+}
+// выбор формы: меняем только рамку выбора и большого персонажа
 function refreshEditor() {
   const c = CUSTOM.find(x => x.key === tab);
   $('choices').querySelectorAll('.opt').forEach(b => b.classList.toggle('on', b.dataset.v === profile.look[c.key]));
   paint($('bigChar'), profile.look);
+  if (c.key === 'gender') paintThumbs();
+}
+function addEmoji(e) {
+  const inp = $('nick'), cur = Array.from(inp.value);
+  if (cur.length >= 14) return;
+  const pos = inp.selectionStart == null ? inp.value.length : inp.selectionStart;
+  inp.value = inp.value.slice(0, pos) + e + inp.value.slice(pos);
+  profile.nick = cutNick(inp.value.trim()) ; Sfx.play('pop');
+  inp.focus(); const np = pos + e.length; try { inp.setSelectionRange(np, np); } catch (er) {}
 }
 $('showStar').onchange = e => { profile.look.show.star = e.target.checked; saveProfile(); };
 $('showFlame').onchange = e => { profile.look.show.flame = e.target.checked; saveProfile(); };
 $('btnRandom').onclick = () => { profile.look = { ...randomLook(), show: profile.look.show }; renderEditor(); };
 $('btnSave').onclick = () => {
-  profile.nick = $('nick').value.trim().slice(0, 14) || profile.nick; saveProfile();
+  profile.nick = $('nick').value.trim() ? cutNick($('nick').value.trim()) : profile.nick; saveProfile();
   if (window.syncProfile) syncProfile();     // если вошёл в аккаунт, сохраняем и туда
   const b = $('btnSave'); b.textContent = t('saved'); setTimeout(() => b.textContent = t('save'), 1200);
 };
-$('nick').addEventListener('input', () => { profile.nick = $('nick').value.trim().slice(0, 14) || profile.nick; });
+$('nick').addEventListener('input', () => { const v = $('nick').value.trim(); if (v) profile.nick = cutNick(v); });
 
 // ===== Звук вкл/выкл =====
 document.querySelectorAll('.muteBtn').forEach(b => b.onclick = e => { e.stopPropagation(); Sfx.setMuted(!Sfx.muted); });
