@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hanami: rare answers</title>
+<meta name="claude:search" content="Пиксельная браузерная party-игра с редкими ответами в японском стиле. Тёмно-синее лобби, выбор числа игроков от 2 до 6, редактор пиксельного персонажа с расами и одеждой, вход в раунд через раздвижные двери. В раунде игроки стоят на парящих островах вокруг катаны в сакуре, называют ответы на сложные категории; за ошибку катана пронзает игрока, за лучший ответ игрок взлетает в розовом свете. Русский и английский языки.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Press+Start+2P&family=Yuji+Syuku&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===================== ИГРА ===================== -->
+<div id="game" class="hidden">
+  <div id="world">
+    <div class="layer" data-depth="0.15"><canvas id="cSky"></canvas></div>
+    <div class="layer" data-depth="0.35"><canvas id="cFar"></canvas></div>
+    <div class="layer" data-depth="0.6"><canvas id="cFx"></canvas></div>
+    <div class="layer" data-depth="0.6"><canvas id="cMid"></canvas></div>
+    <div class="layer" data-depth="1"><canvas id="cNear"></canvas></div>
+    <div class="layer" data-depth="0.6"><div id="labels"></div></div>
+    <div id="glow"></div>
+    <div id="rays"></div>
+    <div id="vignette"></div>
+  </div>
+  <div id="flash"></div>
+  <div id="zan"></div>
+
+  <div id="ui">
+    <div id="topLeft">
+      <button class="icon" id="btnMenu" title="Menu">☰</button>
+    </div>
+    <div class="panel stat" id="statScore"><small data-t="score"></small><b id="score">0</b></div>
+    <div class="panel stat right" id="statAlive"><small data-t="alive"></small><b id="alive">6/6</b></div>
+    <div class="panel" id="question">
+      <small id="qNum"></small>
+      <h2 id="qText"></h2>
+      <p data-t="hint"></p>
+    </div>
+    <aside class="panel" id="chat">
+      <h3 data-t="chat"></h3>
+      <ul id="log"></ul>
+      <form id="chatForm"><input id="chatInput" maxlength="80" data-tph="chatPh" autocomplete="off"><button>➤</button></form>
+    </aside>
+    <div id="turnInfo"></div>
+    <form id="answerForm">
+      <div id="hearts"></div>
+      <div id="inputWrap">
+        <input id="answer" maxlength="40" data-tph="waitStart" autocomplete="off" disabled>
+        <div id="timer"><i></i></div>
+      </div>
+      <button id="send" data-t="answer" disabled></button>
+    </form>
+  </div>
+
+  <div class="modal hidden" id="menu">
+    <div class="panel box">
+      <h2 data-t="menu"></h2>
+      <label class="row"><input type="checkbox" id="pinBg"> <span data-t="pinBg"></span></label>
+      <label class="row"><input type="checkbox" id="motion" checked> <span data-t="parallax"></span></label>
+      <button class="big" id="btnLeave" data-t="leave"></button>
+      <button class="big ghost" id="btnClose" data-t="close"></button>
+    </div>
+  </div>
+  <div class="modal hidden" id="over">
+    <div class="panel box">
+      <h2 id="overTitle"></h2>
+      <p id="overText"></p>
+      <button class="big" id="btnAgain" data-t="again"></button>
+      <button class="big ghost" id="btnToLobby" data-t="toLobby"></button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== ЛОББИ ===================== -->
+<div id="lobby">
+  <div id="sky"><i></i><i></i><i></i></div>
+  <div class="langs"><button class="langBtn" data-lang="ru">RU</button><button class="langBtn" data-lang="en">EN</button></div>
+  <button class="accBtn" id="btnAccount"></button>
+
+  <!-- окно аккаунта -->
+  <div class="accModal hidden" id="accModal">
+    <div class="accBox">
+      <button class="accX" id="accClose">✕</button>
+      <div id="accLogin">
+        <h2 data-t="account"></h2>
+        <div class="accTabs" id="accTabs"><button data-m="in" data-t="accSignIn"></button><button data-m="up" data-t="accSignUp"></button></div>
+        <form id="accForm">
+          <label><span data-t="accEmail"></span><input id="accEmail" type="email" required autocomplete="email"></label>
+          <label><span data-t="accPassword"></span><input id="accPass" type="password" required minlength="6" autocomplete="current-password"></label>
+          <label id="accNickRow" class="hidden"><span data-t="nickname"></span><input id="accNick" maxlength="14" autocomplete="nickname"></label>
+          <button class="lb primary" id="accGo"></button>
+        </form>
+        <p class="accNote" data-t="accWhy"></p>
+      </div>
+      <div id="accProfile" class="hidden">
+        <div class="accHead"><canvas id="accChar" width="24" height="34"></canvas><div><b id="accName"></b><small id="accMail"></small></div></div>
+        <div class="accStats" id="accStats"></div>
+        <label><span data-t="accBioL"></span><textarea id="accBio" maxlength="300" rows="4" data-tph="accBioPh"></textarea></label>
+        <button class="lb small primary" id="accSaveBio" data-t="save"></button>
+        <h3 data-t="accAch"></h3>
+        <div class="accAch" id="accAch"></div>
+        <button class="lb ghost" id="accLogout" data-t="accLogout"></button>
+      </div>
+      <p class="accMsg" id="accMsg"></p>
+    </div>
+  </div>
+
+  <!-- главный экран -->
+  <section class="screen on" id="scrMain">
+    <div class="logo"><span>H</span><span>A</span><span>N</span><span>A</span><span>M</span><span>I</span></div>
+    <p class="tag" data-t="tagline"></p>
+    <div class="hero"><canvas id="heroChar" width="24" height="34"></canvas><b id="heroName"></b></div>
+    <nav class="mainNav">
+      <button class="lb primary" id="goPlay" data-t="play"></button>
+      <button class="lb" id="goChar" data-t="character"></button>
+    </nav>
+    <div class="rarityRow" id="rarityRow"></div>
+  </section>
+
+  <!-- выбор количества игроков -->
+  <section class="screen" id="scrMode">
+    <h2 data-t="choosePlayers"></h2>
+    <div class="modes" id="modes"></div>
+    <button class="lb ghost" data-back data-t="back"></button>
+  </section>
+
+  <!-- комната ожидания -->
+  <section class="screen" id="scrRoom">
+    <h2 id="roomTitle"></h2>
+    <div class="seats" id="seats"></div>
+    <p class="roomStatus" id="roomStatus"></p>
+    <button class="lb ghost" data-back data-t="back"></button>
+  </section>
+
+  <!-- редактор персонажа -->
+  <section class="screen" id="scrChar">
+    <div class="editor">
+      <div class="preview">
+        <div class="podium"><canvas id="bigChar" width="24" height="34"></canvas></div>
+        <input id="nick" maxlength="14" data-tph="nickPh" autocomplete="off">
+        <div class="row2"><button class="lb small" id="btnRandom" data-t="random"></button><button class="lb small primary" id="btnSave" data-t="save"></button></div>
+        <p class="count" id="optCount"></p>
+      </div>
+      <div class="opts">
+        <div class="tabs" id="tabs"></div>
+        <div class="choices" id="choices"></div>
+      </div>
+    </div>
+    <button class="lb ghost" data-back data-t="back"></button>
+  </section>
+</div>
+
+<!-- двери при входе в раунд -->
+<div id="doors"><div class="door l"></div><div class="door r"></div></div>
+
+<script src="i18n.js"></script>
+<script src="chars.js"></script>
+<script src="questions.js"></script>
+<script src="scene.js"></script>
+<script src="game.js"></script>
+<script src="lobby.js"></script>
+<script src="vendor/supabase-2.120.0.js"></script>
+<script src="account.js"></script>
+</body>
+</html>
