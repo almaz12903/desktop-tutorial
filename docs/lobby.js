@@ -1,14 +1,29 @@
 // =====================================================================
-//  lobby.js: лобби, выбор числа игроков, комната ожидания,
-//  редактор персонажа и двери при входе в раунд
+//  lobby.js: лобби, игра с ботами, редактор персонажа, награды
+//  и двери при входе в раунд. Онлайн-комнаты живут в online.js.
 // =====================================================================
 
-// ===== Профиль игрока (пока хранится в браузере; позже перенесём в аккаунт) =====
-const profile = { nick: '', look: null };
+// ===== Профиль игрока (хранится в браузере; при входе в аккаунт синхронизируется) =====
+const profile = { nick: '', look: null, stats: null };
 try { Object.assign(profile, JSON.parse(localStorage.getItem('hanami.profile') || '{}')); } catch (e) {}
-if (!profile.look) profile.look = randomLook();
+profile.look = normalizeLook(profile.look || randomLook());
+if (!profile.look.show) profile.look.show = { star: true, flame: true };
+profile.stats = { games: 0, wins: 0, best: 0, amaterasu: 0, streak: 0, ...(profile.stats || {}) };
 if (!profile.nick) profile.nick = LANG === 'ru' ? 'Игрок' : 'Player';
 function saveProfile() { try { localStorage.setItem('hanami.profile', JSON.stringify(profile)); } catch (e) {} }
+// Награды рядом с ником: звезда = сколько раз был лучший ответ, огонёк = победы подряд
+function myBadges() {
+  const s = profile.stats, sh = profile.look.show || {};
+  return { star: sh.star ? s.amaterasu : 0, flame: sh.flame ? s.streak : 0 };
+}
+// вызывается из игры после каждого раунда
+window.recordGame = (won, score, amaterasu) => {
+  const s = profile.stats;
+  s.games++; if (won) { s.wins++; s.streak++; } else s.streak = 0;
+  s.best = Math.max(s.best, score); s.amaterasu += amaterasu;
+  saveProfile();
+  if (window.pushStats) pushStats();
+};
 
 function paint(canvas, look, pose) { const g = canvas.getContext('2d'); g.clearRect(0, 0, CW, CH); g.drawImage(drawCharacter(look, pose || {}), 0, 0); }
 
@@ -19,23 +34,42 @@ function show(id, push = true) {
   if (push) navStack.push(id);
   if (id === 'scrMain') renderMain();
   if (id === 'scrChar') renderEditor();
+  if (window.onScreen) onScreen(id);
 }
-document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { cancelRoom(); navStack.pop(); show(navStack[navStack.length - 1] || 'scrMain', false); });
+document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => {
+  cancelRoom(); if (window.leaveRoom) leaveRoom();
+  navStack.pop(); show(navStack[navStack.length - 1] || 'scrMain', false);
+});
 document.querySelectorAll('.langBtn').forEach(b => b.onclick = () => setLang(b.dataset.lang));
-window.onLangChange = () => { renderMain(); if ($('scrChar').classList.contains('on')) renderEditor(); renderModes(); if (window.onAccLang) onAccLang(); };
+window.onLangChange = () => {
+  renderMain(); if ($('scrChar').classList.contains('on')) renderEditor(); renderModes();
+  if (window.onAccLang) onAccLang(); if (window.onOnlineLang) onOnlineLang();
+};
 
 // ===== Главный экран =====
 let heroAnim = 0;
 function renderMain() {
   $('heroName').textContent = profile.nick;
+  $('heroBadges').innerHTML = badgeHTML(myBadges());
   paint($('heroChar'), profile.look);
-  $('rarityRow').innerHTML = Scene.theme.rarity.map(r => `<span style="color:${r.color}">${r.kanji} ${r.name}</span>`).join('');
 }
-setInterval(() => { heroAnim++; if ($('scrMain').classList.contains('on')) paint($('heroChar'), profile.look, { breath: heroAnim % 2 === 1, blink: heroAnim % 7 === 0 }); }, 600);
+setInterval(() => {
+  heroAnim++;
+  const pose = { breath: heroAnim % 4 >= 2, blink: heroAnim % 14 === 0, anim: heroAnim % 8 };
+  if ($('scrMain').classList.contains('on')) paint($('heroChar'), profile.look, pose);
+  if ($('scrChar').classList.contains('on')) paint($('bigChar'), profile.look, pose);
+}, 300);
 $('goPlay').onclick = () => show('scrMode');
 $('goChar').onclick = () => show('scrChar');
 
-// ===== Выбор количества игроков: 2, 3, 4, 5, 6 =====
+// ===== Вкладки «Онлайн» и «С ботами» =====
+document.querySelectorAll('#modeTabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#modeTabs button').forEach(x => x.classList.toggle('on', x === b));
+  $('panelBots').classList.toggle('hidden', b.dataset.mt !== 'bots');
+  $('panelOnline').classList.toggle('hidden', b.dataset.mt !== 'online');
+});
+
+// ===== Игра с ботами: 2, 3, 4, 5, 6 игроков =====
 function renderModes() {
   $('modes').innerHTML = [2, 3, 4, 5, 6].map((n, k) =>
     `<button class="mode" data-n="${n}" style="animation-delay:${k * .06}s"><div class="dots">${'<i></i>'.repeat(n)}</div><b>${n}</b><small>${t('players')}</small></button>`).join('');
@@ -43,44 +77,50 @@ function renderModes() {
 }
 renderModes();
 
-// ===== Комната ожидания: боты заходят по одному, потом отсчёт =====
+// Места в комнате ожидания
+function fillSeat(s, r) {
+  s.className = 'seat filled' + (r.me ? ' me' : '');
+  s.innerHTML = '<canvas width="32" height="40"></canvas><b></b><span class="sb"></span>';
+  s.querySelector('b').textContent = r.name; s.querySelector('.sb').innerHTML = badgeHTML(r.badges);
+  paint(s.querySelector('canvas'), r.look);
+}
+function emptySeats(n) {
+  const seats = $('seats'); seats.innerHTML = '';
+  for (let i = 0; i < n; i++) { const s = document.createElement('div'); s.className = 'seat'; s.innerHTML = '<span class="wait">…</span>'; seats.appendChild(s); }
+}
+// Комната с ботами: боты заходят по одному, потом отсчёт
 let roomTimer = [], roster = [], lastN = 4;
 function cancelRoom() { roomTimer.forEach(clearTimeout); roomTimer = []; }
 function openRoom(n) {
   cancelRoom(); lastN = n; show('scrRoom');
-  $('roomTitle').textContent = `${n} ${t('players')}`;
+  $('roomTitle').textContent = `${n} ${t('players')}`; $('roomCode').classList.add('hidden'); $('btnStart').classList.add('hidden');
   const names = shuffle(t('bots'));
-  roster = [{ name: profile.nick, look: profile.look, me: true }];
-  for (let i = 1; i < n; i++) roster.push({ name: names[i % names.length], look: randomLook(), me: false });
-  const seats = $('seats'); seats.innerHTML = '';
-  roster.forEach(() => { const s = document.createElement('div'); s.className = 'seat'; s.innerHTML = '<span class="wait">…</span>'; seats.appendChild(s); });
-  const fill = i => {
-    const s = seats.children[i], r = roster[i];
-    s.className = 'seat filled' + (r.me ? ' me' : ''); s.innerHTML = '<canvas width="24" height="34"></canvas><b></b>';
-    s.querySelector('b').textContent = r.name; paint(s.querySelector('canvas'), r.look);
-  };
-  fill(0); $('roomStatus').textContent = t('waiting');
+  roster = [{ name: profile.nick, look: profile.look, badges: myBadges(), me: true }];
+  for (let i = 1; i < n; i++) {
+    const bb = Math.random() < .3 ? { star: 1 + (Math.random() * 12 | 0), flame: Math.random() < .5 ? 1 + (Math.random() * 5 | 0) : 0 } : null;
+    roster.push({ name: names[i % names.length], look: randomLook(), badges: bb, me: false });
+  }
+  emptySeats(n); fillSeat($('seats').children[0], roster[0]); $('roomStatus').textContent = t('waiting');
   let delay = 400;
-  for (let i = 1; i < n; i++) { delay += 450 + Math.random() * 600; roomTimer.push(setTimeout(() => fill(i), delay)); }
+  for (let i = 1; i < n; i++) { delay += 450 + Math.random() * 600; roomTimer.push(setTimeout(() => fillSeat($('seats').children[i], roster[i]), delay)); }
   for (let c = 3; c >= 1; c--) roomTimer.push(setTimeout(() => $('roomStatus').textContent = `${t('starting')} ${c}…`, delay + 600 + (3 - c) * 800));
   roomTimer.push(setTimeout(() => enterRound(roster), delay + 600 + 3 * 800));
 }
 
 // ===== Вход в раунд: двери закрываются над лобби и открываются уже в локации =====
-async function enterRound(list) {
+async function enterRound(list, opts) {
   const doors = $('doors');
   doors.classList.add('closed'); await sleep(800);
   $('lobby').classList.add('hidden'); $('game').classList.remove('hidden');
   $('over').classList.add('hidden'); $('menu').classList.add('hidden');
   Scene.start(); applyLang();
-  startRound(list);
-  await sleep(500);
-  doors.classList.remove('closed');
+  startRound(list, opts);
+  setTimeout(() => doors.classList.remove('closed'), 500);
 }
 async function backToLobby() {
   const doors = $('doors');
   doors.classList.add('closed'); await sleep(800);
-  stopRound(); Scene.stop();
+  stopRound(); Scene.stop(); if (window.leaveRoom) leaveRoom();
   $('game').classList.add('hidden'); $('lobby').classList.remove('hidden');
   navStack = ['scrMain']; show('scrMain', false);
   await sleep(300); doors.classList.remove('closed');
@@ -91,37 +131,46 @@ $('btnAgain').onclick = () => { $('over').classList.add('hidden'); openRoomFromG
 async function openRoomFromGame() { await backToLobby(); openRoom(lastN); }
 
 // ===== Редактор персонажа =====
+// Во вкладке сверху цвета, ниже формы: каждая форма сразу показана в выбранном цвете
 let tab = 'race';
 function renderEditor() {
+  const L = profile.look;
   $('nick').value = profile.nick;
-  paint($('bigChar'), profile.look);
-  // сколько всего вариантов
-  const total = CUSTOM.reduce((s, c) => s + (c.list ? c.list.length : c.colors.length), 0);
-  $('optCount').textContent = `${total} ${t('options')} · ${t('combos')}`;
+  paint($('bigChar'), L);
+  $('optCount').textContent = `${optionCount()} ${t('options')} · ${t('combos')}`;
+  $('showStar').checked = !!L.show.star; $('showFlame').checked = !!L.show.flame;
+  $('showStarL').innerHTML = `${t('showStar')} <img class="ico" src="${STAR_URL}" alt=""> ${profile.stats.amaterasu}`;
+  $('showFlameL').innerHTML = `${t('showFlame')} <img class="ico" src="${FLAME_URL}" alt=""> ${profile.stats.streak}`;
   $('tabs').innerHTML = CUSTOM.map(c => `<button data-k="${c.key}" class="${c.key === tab ? 'on' : ''}">${c[LANG]}</button>`).join('');
   $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { tab = b.dataset.k; renderEditor(); });
-  const c = CUSTOM.find(x => x.key === tab), cur = profile.look[tab], box = $('choices');
+  const c = CUSTOM.find(x => x.key === tab), box = $('choices');
   box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
-  if (c.list) {
-    // у каждого варианта маленькое превью персонажа с этой деталью
-    box.innerHTML = c.list.map(([id, ru, en]) => `<button class="opt ${id === cur ? 'on' : ''}" data-v="${id}"><canvas width="24" height="34"></canvas><span>${LANG === 'ru' ? ru : en}</span></button>`).join('');
-    box.querySelectorAll('.opt').forEach(b => paint(b.querySelector('canvas'), { ...profile.look, [tab]: b.dataset.v }));
-  } else {
-    box.innerHTML = c.colors.map(col => `<button class="sw ${col === cur ? 'on' : ''}" data-v="${col}" style="background:${col}"></button>`).join('') +
-      `<label class="custom">${t('customColor')} <input type="color" id="pick" value="${cur}"></label>`;
-    $('pick').oninput = e => { profile.look[tab] = e.target.value; paint($('bigChar'), profile.look); };
+  let html = '';
+  if (c.colors) {
+    const cur = L[c.colorKey];
+    html += `<div class="swatches ${c.list ? '' : 'big'}">` + c.colors.map(col => `<button class="sw ${col === cur ? 'on' : ''}" data-c="${col}" style="background:${col}"></button>`).join('') + '</div>';
   }
-  box.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { profile.look[tab] = b.dataset.v; renderEditor(); });
+  if (c.list) html += '<div class="optGrid">' + c.list.map(([id, ru, en]) => `<button class="opt ${id === L[c.key] ? 'on' : ''}" data-v="${id}"><canvas width="32" height="40"></canvas><span>${LANG === 'ru' ? ru : en}</span></button>`).join('') + '</div>';
+  box.innerHTML = html;
+  box.querySelectorAll('.opt').forEach(b => paint(b.querySelector('canvas'), { ...L, [c.key]: b.dataset.v }));
+  box.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { L[c.key] = b.dataset.v; delete L.__ok; refreshEditor(); });
+  box.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { L[c.colorKey] = b.dataset.c; delete L.__ok; renderEditor(); });
 }
-$('btnRandom').onclick = () => { profile.look = randomLook(); renderEditor(); };
+// выбор формы: перерисовываем только рамку выбора и большого персонажа (без мигания списка)
+function refreshEditor() {
+  const c = CUSTOM.find(x => x.key === tab);
+  $('choices').querySelectorAll('.opt').forEach(b => b.classList.toggle('on', b.dataset.v === profile.look[c.key]));
+  paint($('bigChar'), profile.look);
+}
+$('showStar').onchange = e => { profile.look.show.star = e.target.checked; saveProfile(); };
+$('showFlame').onchange = e => { profile.look.show.flame = e.target.checked; saveProfile(); };
+$('btnRandom').onclick = () => { profile.look = { ...randomLook(), show: profile.look.show }; renderEditor(); };
 $('btnSave').onclick = () => {
   profile.nick = $('nick').value.trim().slice(0, 14) || profile.nick; saveProfile();
   if (window.syncProfile) syncProfile();     // если вошёл в аккаунт, сохраняем и туда
   const b = $('btnSave'); b.textContent = t('saved'); setTimeout(() => b.textContent = t('save'), 1200);
 };
 $('nick').addEventListener('input', () => { profile.nick = $('nick').value.trim().slice(0, 14) || profile.nick; });
-let edAnim = 0;
-setInterval(() => { edAnim++; if ($('scrChar').classList.contains('on')) paint($('bigChar'), profile.look, { breath: edAnim % 2 === 1, blink: edAnim % 6 === 0 }); }, 600);
 
 // ===== Старт =====
 applyLang();

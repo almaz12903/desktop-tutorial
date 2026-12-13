@@ -8,6 +8,7 @@ const SUPABASE_KEY = 'sb_publishable_pkbuxglcgc-MHBia0hfAwQ__FNgiyqK';
 
 let sb = null, user = null, remote = null;
 try { sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch (e) { console.warn('Supabase не загрузился', e); }
+window.sbClient = sb;      // этим же подключением пользуется онлайн-игра (net.js)
 
 const acc = {
   btn: $('btnAccount'), modal: $('accModal'), msg: $('accMsg'),
@@ -72,8 +73,15 @@ async function loadRemote() {
     if (ins.error) throw ins.error; remote = ins.data;
   }
   // внешность из аккаунта главнее; если в аккаунте её ещё нет, сохраняем текущую
-  if (remote.look && Object.keys(remote.look).length) { profile.look = { ...profile.look, ...remote.look }; profile.nick = remote.nickname; saveProfile(); }
-  else await pushProfile();
+  if (remote.look && Object.keys(remote.look).length) {
+    profile.look = normalizeLook({ ...profile.look, ...remote.look }); if (!profile.look.show) profile.look.show = { star: true, flame: true };
+    profile.nick = remote.nickname;
+  }
+  // статистика: берём ту, где сыграно больше игр
+  const rs = remote.stats || {};
+  if ((rs.games || 0) >= (profile.stats.games || 0)) profile.stats = { ...profile.stats, ...rs };
+  saveProfile();
+  await pushProfile({ stats: profile.stats });
 }
 async function pushProfile(extra = {}) {
   if (!sb || !user) return;
@@ -83,21 +91,16 @@ async function pushProfile(extra = {}) {
 }
 // вызывается из лобби, когда игрок нажал «Сохранить» в редакторе
 window.syncProfile = () => pushProfile().catch(e => console.warn(e));
-// вызывается из игры после раунда
-window.recordGame = (won, score, amaterasu) => {
-  if (!user || !remote) return;
-  const s = { games: 0, wins: 0, best: 0, amaterasu: 0, ...remote.stats };
-  s.games++; if (won) s.wins++; s.best = Math.max(s.best, score); s.amaterasu += amaterasu;
-  pushProfile({ stats: s }).catch(e => console.warn(e));
-};
+// вызывается из лобби после каждого раунда (статистика уже посчитана в profile.stats)
+window.pushStats = () => { if (user && remote) pushProfile({ stats: profile.stats }).catch(e => console.warn(e)); };
 
 function renderAccProfile() {
-  const r = remote || {}, s = { games: 0, wins: 0, best: 0, amaterasu: 0, ...(r.stats || {}) };
+  const r = remote || {}, s = profile.stats;
   paint($('accChar'), profile.look);
   $('accName').textContent = profile.nick;
   $('accMail').textContent = user ? user.email : '';
   $('accBio').value = r.bio || '';
-  $('accStats').innerHTML = [['games', s.games], ['wins', s.wins], ['best', s.best], ['amaterasuN', s.amaterasu]]
+  $('accStats').innerHTML = [['games', s.games], ['wins', s.wins], ['best', s.best], ['amaterasuN', s.amaterasu], ['streak', s.streak]]
     .map(([k, v]) => `<div><b>${v}</b><small>${t('st_' + k)}</small></div>`).join('');
   const ach = Array.isArray(r.achievements) ? r.achievements : [];
   $('accAch').innerHTML = ach.length ? ach.map(a => `<span>${esc(a)}</span>`).join('') : `<em>${t('accAchSoon')}</em>`;

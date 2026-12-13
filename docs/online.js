@@ -1,0 +1,150 @@
+// =====================================================================
+//  online.js: онлайн-комнаты
+//  Канал «lobby» — список открытых комнат (каждый хост объявляет свою).
+//  Канал «room-КОД» — игроки комнаты: кто в ней сидит (presence)
+//  и сообщения игры (старт, ходы, ответы, чат).
+//  Хост — тот, кто создал комнату: его браузер ведёт игру.
+// =====================================================================
+const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+let lobbyCh = null, roomCh = null, room = null, roomSize = 4, early = [];
+
+function onlineSay(text) { $('netStatus').textContent = text || ''; }
+function myState(extra) { return { name: profile.nick, look: profile.look, badges: myBadges(), ...extra }; }
+
+// ===== Список комнат =====
+function openLobby() {
+  if (lobbyCh) return;
+  onlineSay(t('connecting'));
+  lobbyCh = netOpen('lobby', {
+    onStatus: ok => onlineSay(ok ? '' : t('netOff')),
+    onSync: list => renderRoomList(list)
+  });
+}
+function renderRoomList(list) {
+  const rooms = list.filter(s => s && s.code && !s.started && s.count < s.max && (!room || s.code !== room.code));
+  const box = $('roomList');
+  box.innerHTML = rooms.length ? '' : `<p class="muted">${t('noRooms')}</p>`;
+  rooms.slice(0, 20).forEach((r, k) => {
+    const b = document.createElement('button'); b.className = 'roomItem'; b.style.animationDelay = k * .04 + 's';
+    b.innerHTML = '<b></b><span></span><i></i>';
+    b.querySelector('b').textContent = String(r.code).slice(0, 5);
+    b.querySelector('span').textContent = String(r.host || '').slice(0, 14);
+    b.querySelector('i').textContent = `${r.count | 0}/${r.max | 0}`;
+    b.onclick = () => joinRoom(String(r.code), false);
+    box.appendChild(b);
+  });
+}
+function renderSizes() {
+  $('sizes').innerHTML = [2, 3, 4, 5, 6].map(n => `<button class="${n === roomSize ? 'on' : ''}" data-n="${n}">${n}</button>`).join('');
+  $('sizes').querySelectorAll('button').forEach(b => b.onclick = () => { roomSize = +b.dataset.n; renderSizes(); });
+}
+renderSizes();
+$('btnCreate').onclick = () => {
+  let code = ''; for (let i = 0; i < 5; i++) code += CODE_ABC[Math.random() * CODE_ABC.length | 0];
+  joinRoom(code, true);
+};
+$('joinForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const code = $('joinCode').value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  if (code.length === 5) joinRoom(code, false);
+});
+
+// ===== Комната =====
+function joinRoom(code, host) {
+  leaveRoom();
+  room = { code, host, max: host ? roomSize : 6, members: [], hadHost: false, started: false, countdown: null };
+  show('scrRoom');
+  $('roomTitle').textContent = t('onlineRoom');
+  $('roomCode').classList.remove('hidden'); $('roomCode').innerHTML = `${t('roomCode')} <b></b>`; $('roomCode').querySelector('b').textContent = code;
+  $('btnStart').classList.toggle('hidden', !host); $('btnStart').disabled = true;
+  emptySeats(room.max); $('roomStatus').textContent = t('connecting');
+  const r = room;
+  roomCh = netOpen('room-' + code, {
+    onStatus: ok => { if (room === r) $('roomStatus').textContent = ok ? (host ? t('waiting') : t('waitHost')) : t('netOff'); },
+    onSync: list => onMembers(r, list),
+    onMsg: m => onRoomMsg(r, m)
+  });
+  roomCh.track(myState({ t: Date.now(), host, max: room.max }));
+  // через 6 секунд никого нет — такой комнаты не существует
+  if (!host) setTimeout(() => { if (room === r && !r.hadHost) { $('roomStatus').textContent = t('roomNotFound'); } }, 6000);
+}
+function leaveRoom() {
+  if (!room) return;
+  clearTimeout(room.countdown);
+  if (room.host && lobbyCh) lobbyCh.untrack();
+  if (roomCh) { roomCh.untrack(); roomCh.leave(); }
+  roomCh = null; room = null; early = [];
+}
+function onMembers(r, list) {
+  if (room !== r) return;
+  list = list.filter(m => m && m.id).sort((a, b) => (a.t || 0) - (b.t || 0));
+  const hostSt = list.find(m => m.host);
+  if (hostSt) { r.hadHost = true; if (!r.host) r.max = Math.max(2, Math.min(6, hostSt.max | 0)); }
+  // идёт игра: следим, кто вышел
+  if (r.started) {
+    const ids = new Set(list.map(m => m.id));
+    (r.roster || []).forEach(p => { if (!ids.has(p.id) && !(r.gone || (r.gone = new Set())).has(p.id)) { r.gone.add(p.id); if (window.gameLeft) gameLeft(p.id); } });
+    if (!r.host && r.hadHost && !hostSt) hostGone();
+    return;
+  }
+  if (!r.host && r.hadHost && !hostSt) { $('roomStatus').textContent = t('hostLeft'); emptySeats(r.max); return; }
+  if (!r.host && hostSt && hostSt.started) { $('roomStatus').textContent = t('roomStarted'); return; }
+  const seated = list.slice(0, r.max);
+  if (!r.host && hostSt && !seated.some(m => m.id === MY_ID) && list.some(m => m.id === MY_ID)) { $('roomStatus').textContent = t('roomFull'); }
+  r.members = seated;
+  // перерисовываем места, только если кто-то пришёл или ушёл
+  const sig = seated.map(m => m.id).join(',') + '|' + r.max;
+  if (sig === r.sig) return;
+  r.sig = sig;
+  emptySeats(r.max);
+  seated.forEach((m, i) => fillSeat($('seats').children[i], { name: String(m.name || '?').slice(0, 14), look: normalizeLook(m.look), badges: m.badges, me: m.id === MY_ID }));
+  if (r.host) {
+    if (lobbyCh) lobbyCh.track({ code: r.code, host: profile.nick, count: seated.length, max: r.max });
+    $('btnStart').disabled = seated.length < 2;
+    $('roomStatus').textContent = seated.length < 2 ? t('waiting') : t('canStart', { n: seated.length, m: r.max });
+    // комната заполнилась — стартуем сами через 3 секунды
+    clearTimeout(r.countdown); r.countdown = null;
+    if (seated.length >= r.max) { $('roomStatus').textContent = t('starting') + ' 3…'; r.countdown = setTimeout(() => startOnline(r), 3000); }
+  } else if (hostSt) $('roomStatus').textContent = t('waitHost');
+}
+$('btnStart').onclick = () => { if (room && room.host) startOnline(room); };
+function startOnline(r) {
+  if (room !== r || r.started || r.members.length < 2) return;
+  r.started = true; clearTimeout(r.countdown);
+  const roster = r.members.map(m => ({ id: m.id, name: String(m.name || '?').slice(0, 14), look: normalizeLook(m.look), badges: m.badges }));
+  r.roster = roster;
+  const cats = shuffle(CATEGORIES.map((c, k) => k));
+  roomCh.send({ t: 'start', roster, cats });
+  roomCh.track(myState({ t: r.members[0].t, host: true, max: r.max, started: true }));
+  if (lobbyCh) lobbyCh.untrack();
+  enterRound(roster, { mode: 'host', me: 0, cats, send: m => roomCh && roomCh.send(m), myId: MY_ID });
+}
+function onRoomMsg(r, m) {
+  if (room !== r || !m || typeof m !== 'object') return;
+  if (m.t === 'start' && !r.host && !r.started) {
+    const roster = (Array.isArray(m.roster) ? m.roster : []).slice(0, 6).map(p => ({ id: String(p.id), name: String(p.name || '?').slice(0, 14), look: normalizeLook(p.look), badges: p.badges }));
+    const me = roster.findIndex(p => p.id === MY_ID);
+    if (me < 0) { $('roomStatus').textContent = t('roomStarted'); return; }
+    const cats = (Array.isArray(m.cats) ? m.cats : []).filter(k => Number.isInteger(k) && CATEGORIES[k]);
+    r.started = true; r.roster = roster;
+    enterRound(roster, { mode: 'follow', me, cats: cats.length ? cats : CATEGORIES.map((c, k) => k), send: x => roomCh && roomCh.send(x), myId: MY_ID });
+    // сообщения, пришедшие пока закрывались двери, отдаём игре чуть позже
+    setTimeout(() => { const q = early; early = []; q.forEach(x => gameMessage(x)); }, 900);
+    return;
+  }
+  if (m.t === 'chat') { chatFrom(String(m.id), String(m.text || '')); return; }
+  if (!r.started) return;
+  if (!G) { early.push(m); return; }
+  gameMessage(m);
+}
+function hostGone() {
+  if (!G || G.over) return;
+  G.over = true; stopTimer();
+  $('overTitle').textContent = t('hostLeft'); $('overText').textContent = '';
+  $('btnAgain').classList.add('hidden'); $('over').classList.remove('hidden');
+}
+
+// подключаемся к списку комнат, когда открыт экран выбора игры
+window.onScreen = id => { if (id === 'scrMode') openLobby(); };
+window.onOnlineLang = () => { renderSizes(); if (lobbyCh) onlineSay(''); };
+window.addEventListener('beforeunload', () => { leaveRoom(); if (lobbyCh) lobbyCh.leave(); });

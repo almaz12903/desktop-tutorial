@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
+  <meta name="robots" content="noindex, nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hanami: rare answers</title>
@@ -95,7 +96,7 @@
         <p class="accNote" data-t="accWhy"></p>
       </div>
       <div id="accProfile" class="hidden">
-        <div class="accHead"><canvas id="accChar" width="24" height="34"></canvas><div><b id="accName"></b><small id="accMail"></small></div></div>
+        <div class="accHead"><canvas id="accChar" width="32" height="40"></canvas><div><b id="accName"></b><small id="accMail"></small></div></div>
         <div class="accStats" id="accStats"></div>
         <label><span data-t="accBioL"></span><textarea id="accBio" maxlength="300" rows="4" data-tph="accBioPh"></textarea></label>
         <button class="lb small primary" id="accSaveBio" data-t="save"></button>
@@ -111,26 +112,44 @@
   <section class="screen on" id="scrMain">
     <div class="logo"><span>H</span><span>A</span><span>N</span><span>A</span><span>M</span><span>I</span></div>
     <p class="tag" data-t="tagline"></p>
-    <div class="hero"><canvas id="heroChar" width="24" height="34"></canvas><b id="heroName"></b></div>
+    <div class="hero"><canvas id="heroChar" width="32" height="40"></canvas><b><span id="heroName"></span><span id="heroBadges"></span></b></div>
     <nav class="mainNav">
       <button class="lb primary" id="goPlay" data-t="play"></button>
       <button class="lb" id="goChar" data-t="character"></button>
     </nav>
-    <div class="rarityRow" id="rarityRow"></div>
   </section>
 
   <!-- выбор количества игроков -->
   <section class="screen" id="scrMode">
-    <h2 data-t="choosePlayers"></h2>
-    <div class="modes" id="modes"></div>
+    <div class="modeTabs" id="modeTabs"><button data-mt="online" class="on" data-t="online"></button><button data-mt="bots" data-t="withBots"></button></div>
+    <div id="panelBots" class="hidden">
+      <h2 data-t="choosePlayers"></h2>
+      <div class="modes" id="modes"></div>
+    </div>
+    <div id="panelOnline" class="online">
+      <div class="onBox">
+        <h3 data-t="createRoom"></h3>
+        <p class="muted" data-t="roomSize"></p>
+        <div class="sizes" id="sizes"></div>
+        <button class="lb primary" id="btnCreate" data-t="create"></button>
+      </div>
+      <div class="onBox">
+        <h3 data-t="openRooms"></h3>
+        <div class="roomList" id="roomList"></div>
+        <form class="joinForm" id="joinForm"><input id="joinCode" maxlength="5" data-tph="codePh" autocomplete="off"><button class="lb small" data-t="join"></button></form>
+        <p class="netStatus" id="netStatus"></p>
+      </div>
+    </div>
     <button class="lb ghost" data-back data-t="back"></button>
   </section>
 
   <!-- комната ожидания -->
   <section class="screen" id="scrRoom">
     <h2 id="roomTitle"></h2>
+    <p class="roomCode hidden" id="roomCode"></p>
     <div class="seats" id="seats"></div>
     <p class="roomStatus" id="roomStatus"></p>
+    <button class="lb primary hidden" id="btnStart" data-t="startGame"></button>
     <button class="lb ghost" data-back data-t="back"></button>
   </section>
 
@@ -138,10 +157,14 @@
   <section class="screen" id="scrChar">
     <div class="editor">
       <div class="preview">
-        <div class="podium"><canvas id="bigChar" width="24" height="34"></canvas></div>
+        <div class="podium"><canvas id="bigChar" width="32" height="40"></canvas></div>
         <input id="nick" maxlength="14" data-tph="nickPh" autocomplete="off">
         <div class="row2"><button class="lb small" id="btnRandom" data-t="random"></button><button class="lb small primary" id="btnSave" data-t="save"></button></div>
         <p class="count" id="optCount"></p>
+        <div class="badgeOpts">
+          <label><input type="checkbox" id="showStar"> <span id="showStarL"></span></label>
+          <label><input type="checkbox" id="showFlame"> <span id="showFlameL"></span></label>
+        </div>
       </div>
       <div class="opts">
         <div class="tabs" id="tabs"></div>
@@ -163,5 +186,7 @@
 <script src="lobby.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
 <script src="account.js"></script>
+<script src="net.js"></script>
+<script src="online.js"></script>
 </body>
 </html>

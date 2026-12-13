@@ -3,6 +3,12 @@
 // =====================================================================
 const TEXT = {
   ru: {
+    online: 'Онлайн', withBots: 'С ботами', createRoom: 'Создать комнату', roomSize: 'Сколько мест в комнате:', create: 'Создать',
+    openRooms: 'Открытые комнаты', noRooms: 'Пока никто не ждёт. Создай свою комнату и отправь код другу!', codePh: 'КОД', join: 'Войти',
+    connecting: 'Подключаемся…', netOff: 'Нет связи с сервером. Онлайн работает на опубликованном сайте.', onlineRoom: 'Онлайн-комната',
+    roomCode: 'Код комнаты:', startGame: 'Начать игру', waitHost: 'Ждём, когда хост начнёт игру…', canStart: 'Игроков: {n} из {m}. Можно начинать!',
+    roomFull: 'Комната заполнена.', roomStarted: 'Игра в этой комнате уже идёт.', roomNotFound: 'Комната не найдена. Проверь код.',
+    hostLeft: 'Хост вышел из комнаты', leftGame: '{n} вышел из игры', showStar: 'Звезда у ника', showFlame: 'Огонёк у ника', st_streak: 'подряд',
     account: 'Аккаунт', accSignIn: 'Войти', accSignUp: 'Регистрация', accEmail: 'Почта', accPassword: 'Пароль (от 6 символов)',
     accWhy: 'В аккаунте хранятся твой персонаж, биография, статистика и будущие ачивки.',
     accCheckMail: 'Готово! Открой письмо на почте и нажми ссылку, чтобы подтвердить аккаунт.', accConfirm: 'Сначала подтверди почту: ссылка в письме.',
@@ -20,12 +26,18 @@ const TEXT = {
     joined: '{n} зашёл в игру', out: '{n} выбывает', legendary: '✦ {n} получает просветление 天照!',
     timeout: 'время вышло', dup: 'уже было', wrong: 'не подходит',
     win: 'Победа!', winner: 'Победил {n}', yourScore: 'Твои очки: {s}', again: 'Ещё раз', toLobby: 'В лобби',
-    menu: 'Меню', leave: 'Выйти в лобби', you: 'ты', rarities: 'Редкости ответов', options: 'вариантов внешности', combos: 'больше миллиарда комбинаций',
+    menu: 'Меню', leave: 'Выйти в лобби', you: 'ты', rarities: 'Редкости ответов', options: 'вариантов (форма × цвет)', combos: 'миллиарды комбинаций',
     bots: ['Кицунэ', 'Ронин', 'Тануки', 'Сакурка', 'Мотидзуки', 'Юки', 'Кодама', 'Сёгун', 'Акира', 'Хана'],
     botFail: ['эээ', 'не помню', 'пропуск', 'хм'],
     botChat: ['ого', 'хаха', 'gg', 'как ты это знаешь', 'я бы не вспомнил', 'жёстко', 'ну всё, я следующий', 'сакура топ', 'ааа', 'красиво']
   },
   en: {
+    online: 'Online', withBots: 'With bots', createRoom: 'Create a room', roomSize: 'Seats in the room:', create: 'Create',
+    openRooms: 'Open rooms', noRooms: 'Nobody is waiting yet. Create a room and send the code to a friend!', codePh: 'CODE', join: 'Join',
+    connecting: 'Connecting…', netOff: 'Can\'t reach the server. Online play works on the published site.', onlineRoom: 'Online room',
+    roomCode: 'Room code:', startGame: 'Start game', waitHost: 'Waiting for the host to start…', canStart: 'Players: {n} of {m}. Ready to start!',
+    roomFull: 'The room is full.', roomStarted: 'A game is already running in this room.', roomNotFound: 'Room not found. Check the code.',
+    hostLeft: 'The host left the room', leftGame: '{n} left the game', showStar: 'Star next to nickname', showFlame: 'Flame next to nickname', st_streak: 'streak',
     account: 'Account', accSignIn: 'Sign in', accSignUp: 'Sign up', accEmail: 'Email', accPassword: 'Password (6+ characters)',
     accWhy: 'Your account keeps your character, bio, stats and future achievements.',
     accCheckMail: 'Done! Open the email we sent and click the link to confirm your account.', accConfirm: 'Please confirm your email first: the link is in the message.',
@@ -43,7 +55,7 @@ const TEXT = {
     joined: '{n} joined', out: '{n} is out', legendary: '✦ {n} is enlightened by 天照!',
     timeout: 'time is up', dup: 'already said', wrong: 'doesn\'t fit',
     win: 'Victory!', winner: '{n} wins', yourScore: 'Your score: {s}', again: 'Play again', toLobby: 'Lobby',
-    menu: 'Menu', leave: 'Back to lobby', you: 'you', rarities: 'Answer rarities', options: 'look options', combos: 'over a billion combinations',
+    menu: 'Menu', leave: 'Back to lobby', you: 'you', rarities: 'Answer rarities', options: 'options (shape × color)', combos: 'billions of combinations',
     bots: ['Kitsune', 'Ronin', 'Tanuki', 'Sakura', 'Mochi', 'Yuki', 'Kodama', 'Shogun', 'Akira', 'Hana'],
     botFail: ['uhh', 'no idea', 'skip', 'hmm'],
     botChat: ['wow', 'haha', 'gg', 'how do you know that', 'never would have thought', 'brutal', 'ok I\'m next', 'nice', 'aaa', 'beautiful']

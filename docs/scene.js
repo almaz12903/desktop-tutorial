@@ -222,7 +222,7 @@ function drawKatana(g, x, y, ang, alpha = 1) {
 }
 
 // ===== Расстановка игроков по кругу =====
-const RING = { cx: 230, cy: 152, rx: 146, ry: 63 };
+const RING = { cx: 230, cy: 158, rx: 146, ry: 56 };
 const KATANA_HOME = { x: 228, y: 140 };
 let SLOTS = [];
 function layout(n) {
@@ -251,9 +251,9 @@ function tween(ms, fn) { return new Promise(ok => tweens.push({ t0: performance.
 // Спрайты персонажей кешируются: перерисовываем только когда что-то изменилось
 function sprite(i, pose) {
   const p = players[i], f = fxp[i];
-  const key = JSON.stringify(pose) + '|' + f.cracks;
+  const key = JSON.stringify(pose);
   p.cache = p.cache || {};
-  if (!p.cache[key]) p.cache[key] = drawCharacter(p.look, { ...pose, cracks: f.cracks, porcelain: f.cracks * .08 });
+  if (!p.cache[key]) p.cache[key] = drawCharacter(p.look, pose);
   return p.cache[key];
 }
 
@@ -268,8 +268,8 @@ function renderTags() {
   labels.innerHTML = '';
   players.forEach((p, i) => {
     const el = document.createElement('div'); el.className = 'tag'; el.id = 'tag' + i;
-    el.innerHTML = `<div class="hp"></div><div class="name"></div>`;
-    el.querySelector('.name').textContent = p.name;
+    el.innerHTML = `<div class="hp"></div><div class="name"><span class="nm"></span>${badgeHTML(p.badges)}</div>`;
+    el.querySelector('.nm').textContent = p.name;
     labels.appendChild(el);
   });
   updateTags();
@@ -355,16 +355,17 @@ function loop(now) {
     if (Math.random() < .008) sparks.push({ x: sx + isl.ox + (Math.random() - .5) * 10, y: sy + isl.bottom, vx: 0, vy: .3, life: 50, size: 1, c: '#3d4560', grav: .02 });   // падают камешки
     const p = players[i];
     if (p && !f.gone) {
-      const pose = { breath: Math.floor(t * 1.6 + i * .7) % 2 === 1, blink: (frame + i * 37) % 220 < 7 };
+      const pose = { breath: Math.floor(t * 1.6 + i * .7) % 2 === 1, blink: (frame + i * 37) % 220 < 7, anim: Math.floor(t * 5 + i * 3) % 8 };
+      // чем меньше жизней, тем хуже держится: сначала хватается за руку, потом падает на колено
+      const lost = p.max - p.lives;
+      if (lost >= 1 && !p.dead) { pose.arms = 'clutch'; pose.face = 'wince'; }
+      if (lost >= 2 && !p.dead) pose.kneel = 1;
       if (f.hurt > 0) { pose.face = 'hurt'; pose.breath = false; pose.blink = false; }
-      if (f.ascend) { pose.face = 'happy'; pose.armsUp = true; pose.breath = false; pose.blink = false; }
+      if (f.ascend) { pose.face = 'happy'; pose.arms = 'up'; pose.kneel = 0; pose.breath = false; pose.blink = false; }
       if (f.flash > 0) pose.white = true;
       const spr = sprite(i, pose);
       if (f.ascend) { g.fillStyle = 'rgba(255,170,210,.5)'; g.fillRect(Math.round(pos.x - 8), Math.round(pos.base - 1), 16, 2); }
       g.drawImage(spr, Math.round(pos.x - CW / 2), Math.round(pos.y - CH + 1));
-      // из трещин понемногу сыплются лепестки
-      if (!p.dead && f.cracks && Math.random() < .025 * f.cracks)
-        sparks.push({ x: pos.x + (Math.random() - .5) * 8, y: pos.y - 14 - Math.random() * 10, vx: .2 + Math.random() * .3, vy: .1, life: 70, size: 1, c: theme.petals[Math.random() * 4 | 0], grav: .005 });
       if (f.hurt > 0) f.hurt--; if (f.flash > 0) f.flash--;
     }
     g.globalAlpha = 1;
@@ -555,8 +556,8 @@ function impact(i, p, dx, dy) {
     sparks.push({ x: p.x, y: p.y - 14, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1, life: 30 + Math.random() * 30, size: Math.random() < .3 ? 2 : 1, c: k % 3 === 0 ? '#f4eef6' : theme.petals[k % 4] });
   }
 }
-// трещины добавляются, когда игра снимает жизнь: персонаж всё больше похож на треснувший фарфор
-function crack(i) { fxp[i].cracks = Math.min(4, (fxp[i].cracks || 0) + 1); }
+// после потери жизни поза меняется сама (смотри drawSlot); здесь только сбрасываем кеш
+function crack(i) { }
 async function eliminate(i) {
   const f = fxp[i], p = slotPos(i), spr = sprite(i, { face: 'hurt' });
   const d = spr.getContext('2d').getImageData(0, 0, CW, CH).data;
@@ -576,7 +577,7 @@ const Scene = {
   stop() { running = false; applyTheme(false); },
   setPlayers(list) {
     players = list; turnSlot = -1; layout(list.length); fxp = {};
-    list.forEach((p, i) => { fxp[i] = { cracks: 0 }; p.cache = null; });
+    list.forEach((p, i) => { fxp[i] = {}; p.cache = null; });
     kat.mode = 'idle'; kat.x = KATANA_HOME.x; kat.y = KATANA_HOME.y; beams = []; petals = petals.filter(p => !p.orbit); renderTags();
   },
   setTurn(i) { turnSlot = i; kat.mode = 'aim'; updateTags(); },

@@ -144,7 +144,7 @@ canvas.px, .hero canvas, .podium canvas, .seat canvas { image-rendering: pixelat
 .tag { margin: 0; color: var(--lbMuted); letter-spacing: 1px; }
 #lobby .tag { position: static; transform: none; text-shadow: none; font-weight: 400; }
 .hero { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.hero canvas { width: 96px; height: 136px; animation: float 3s ease-in-out infinite; filter: drop-shadow(0 10px 12px rgba(0, 0, 0, .6)); }
+.hero canvas { width: 128px; height: 160px; animation: float 3s ease-in-out infinite; filter: drop-shadow(0 10px 12px rgba(0, 0, 0, .6)); }
 .hero b { font: 11px 'Press Start 2P', monospace; color: var(--lbAcc2); }
 @keyframes float { 50% { transform: translateY(-8px); } }
 .mainNav { display: flex; flex-direction: column; gap: 12px; width: 320px; }
@@ -172,7 +172,8 @@ canvas.px, .hero canvas, .podium canvas, .seat canvas { image-rendering: pixelat
 .seat { width: 130px; height: 190px; border: 2px dashed var(--lbEdge); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 12px; gap: 8px; color: var(--lbMuted); position: relative; }
 .seat.filled { border-style: solid; border-color: var(--lbAcc); background: rgba(127, 180, 255, .06); animation: seatIn .5s cubic-bezier(.2, .9, .3, 1.4); }
 .seat.filled.me { border-color: #ffd36e; }
-.seat canvas { width: 72px; height: 102px; }
+.seat canvas { width: 80px; height: 100px; }
+.seat .sb { min-height: 16px; }
 .seat b { font-size: 15px; color: var(--lbInk); }
 .seat .wait { position: absolute; top: 45%; font: 18px 'Press Start 2P', monospace; animation: blink 1s steps(2) infinite; }
 @keyframes seatIn { from { transform: scale(.6) translateY(20px); opacity: 0; } }
@@ -183,7 +184,7 @@ canvas.px, .hero canvas, .podium canvas, .seat canvas { image-rendering: pixelat
 .preview { width: 300px; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 20px; background: var(--lb1); border: 2px solid var(--lbEdge); }
 .podium { width: 220px; height: 280px; display: grid; place-items: end center; padding-bottom: 26px;
   background: radial-gradient(ellipse 50% 10% at 50% 90%, rgba(127, 180, 255, .35), transparent 70%), radial-gradient(ellipse 60% 50% at 50% 50%, rgba(127, 180, 255, .08), transparent 70%); }
-.podium canvas { width: 168px; height: 238px; animation: float 3s ease-in-out infinite; }
+.podium canvas { width: 192px; height: 240px; animation: float 3s ease-in-out infinite; }
 .preview input { width: 100%; height: 46px; text-align: center; font-size: 20px; background: var(--lb0); border: 2px solid var(--lbEdge); color: var(--lbInk); outline: none; }
 .preview input:focus { border-color: var(--lbAcc); }
 .row2 { display: flex; gap: 10px; width: 100%; }
@@ -194,7 +195,7 @@ canvas.px, .hero canvas, .podium canvas, .seat canvas { image-rendering: pixelat
 .tabs button.on { color: var(--lbInk); background: var(--lb2); box-shadow: inset 0 -3px 0 var(--lbAcc); }
 .choices { flex: 1; padding: 14px; max-height: 520px; overflow-y: auto; display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; min-height: 360px; animation: rise .3s both; }
 .choices button.opt { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 96px; padding: 8px 4px; background: var(--lb2); border: 2px solid var(--lbEdge); color: var(--lbInk); cursor: pointer; font-size: 15px; transition: transform .12s; }
-.choices button.opt canvas { width: 48px; height: 68px; image-rendering: pixelated; }
+.choices button.opt canvas { width: 64px; height: 80px; image-rendering: pixelated; }
 .choices button.opt span { font-size: 13px; text-align: center; line-height: 1.1; }
 .choices button.opt:hover { transform: translateY(-2px); border-color: var(--lbAcc); }
 .choices button.opt.on { border-color: var(--lbAcc); background: #1d3270; }
@@ -246,9 +247,55 @@ canvas.px, .hero canvas, .podium canvas, .seat canvas { image-rendering: pixelat
 .accHead canvas { width: 72px; height: 102px; image-rendering: pixelated; }
 .accHead b { display: block; font: 14px 'Press Start 2P', monospace; }
 .accHead small { color: var(--lbMuted); }
-.accStats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.accStats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .accStats div { padding: 8px; background: var(--lb2); border: 2px solid var(--lbEdge); text-align: center; }
 .accStats b { display: block; font: 16px 'Press Start 2P', monospace; color: var(--lbAcc2); }
 .accStats small { color: var(--lbMuted); font-size: 12px; }
 .accAch { display: flex; flex-wrap: wrap; gap: 6px; color: var(--lbMuted); font-size: 14px; }
 .accAch span { padding: 4px 8px; border: 2px solid var(--lbEdge); }
+
+/* ===== Награды у ника ===== */
+.badge { display: inline-flex; align-items: center; gap: 1px; margin-left: 4px; vertical-align: middle; }
+.badge img { width: 14px; height: 15px; image-rendering: pixelated; }
+.badge i { font-style: normal; font-size: 11px; font-weight: 700; color: #ffe27a; text-shadow: 0 1px 0 #000; }
+.badge.flame i { color: #ffb36b; }
+
+/* ===== Экран выбора игры: онлайн и боты ===== */
+.modeTabs { display: flex; gap: 0; border: 2px solid var(--lbEdge); animation: rise .4s both; }
+.modeTabs button { padding: 12px 28px; background: var(--lb1); color: var(--lbMuted); border: 0; font: 11px 'Press Start 2P', monospace; cursor: pointer; transition: background .15s, color .15s; }
+.modeTabs button.on { background: var(--lbAcc); color: #06101f; }
+#panelBots { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+#panelBots.hidden, #panelOnline.hidden { display: none; }
+.online { display: grid; grid-template-columns: 340px 420px; gap: 18px; }
+.onBox { background: var(--lb1); border: 2px solid var(--lbEdge); padding: 20px; display: flex; flex-direction: column; gap: 12px; animation: rise .4s both; }
+.onBox:nth-child(2) { animation-delay: .08s; }
+.onBox h3 { font: 12px 'Press Start 2P', monospace; color: var(--lbInk); margin: 0; }
+.muted { color: var(--lbMuted); font-size: 14px; margin: 0; }
+.sizes { display: flex; gap: 8px; }
+.sizes button { width: 48px; height: 48px; background: var(--lb2); border: 2px solid var(--lbEdge); color: var(--lbInk); font: 14px 'Press Start 2P', monospace; cursor: pointer; transition: transform .12s; }
+.sizes button:hover { transform: translateY(-2px); }
+.sizes button.on { border-color: var(--lbAcc); background: #1d3270; box-shadow: 0 0 12px rgba(127, 180, 255, .4); }
+.roomList { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; min-height: 60px; }
+.roomItem { display: grid; grid-template-columns: 90px 1fr 50px; align-items: center; gap: 10px; padding: 10px 12px; background: var(--lb2); border: 2px solid var(--lbEdge); color: var(--lbInk); cursor: pointer; text-align: left; font-size: 15px; animation: rise .3s both; transition: border-color .12s, transform .12s; }
+.roomItem:hover { border-color: var(--lbAcc); transform: translateX(3px); }
+.roomItem b { font: 12px 'Press Start 2P', monospace; color: var(--lbAcc2); }
+.roomItem i { font-style: normal; color: var(--lbMuted); text-align: right; }
+.joinForm { display: flex; gap: 8px; }
+.joinForm input { flex: 1; min-width: 0; height: 44px; background: var(--lb0); border: 2px solid var(--lbEdge); color: var(--lbInk); font: 14px 'Press Start 2P', monospace; text-transform: uppercase; padding: 0 12px; outline: none; letter-spacing: 3px; }
+.joinForm input:focus { border-color: var(--lbAcc); }
+.netStatus { color: #ff9b9b; font-size: 13px; min-height: 16px; margin: 0; }
+.roomCode { font-size: 16px; color: var(--lbMuted); margin: -8px 0 0; }
+.roomCode b { font: 20px 'Press Start 2P', monospace; color: #ffd36e; letter-spacing: 4px; margin-left: 8px; }
+#btnStart:disabled { opacity: .4; cursor: default; }
+
+/* ===== Редактор: цвета сверху, формы ниже ===== */
+.choices { flex-direction: column; flex-wrap: nowrap; }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 10px; border-bottom: 2px solid var(--lbEdge); margin-bottom: 4px; }
+.swatches .sw { width: 30px; height: 30px; }
+.swatches.big .sw { width: 54px; height: 54px; }
+.optGrid { display: flex; flex-wrap: wrap; gap: 8px; }
+.badgeOpts { display: flex; flex-direction: column; gap: 6px; width: 100%; color: var(--lbMuted); font-size: 14px; }
+.badgeOpts label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.badgeOpts .ico, .hero .badge img { width: 14px; height: 15px; image-rendering: pixelated; vertical-align: middle; }
+.hero b .badge i { font-family: inherit; }
+.badgeOpts input[type=checkbox] { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--lbAcc); }

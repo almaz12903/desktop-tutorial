@@ -1,10 +1,16 @@
 // =====================================================================
 //  game.js: правила раунда (очередь ходов, проверка ответов, жизни)
+//  Три режима:
+//   offline — игра с ботами прямо в браузере;
+//   host    — ты создал онлайн-комнату: твой браузер ведёт игру и
+//             рассылает всем, что происходит;
+//   follow  — ты зашёл в чужую комнату: браузер показывает то,
+//             что присылает хост, и отправляет ему твои ответы.
 // =====================================================================
 const LIVES = 3, TURN_TIME = 13000, ANSWERS_PER_CATEGORY = 9;
 
 // Приводим ответ к одному виду: маленькие буквы, ё = е, без дефисов и лишних пробелов
-const norm = s => s.toLowerCase().replace(/ё/g, 'е').replace(/[-–—_.,!?"'’`]/g, ' ').replace(/\s+/g, ' ').trim();
+const norm = s => s.toLowerCase().replace(/ё/g, 'е').replace(/[-–—_.,!?"'’`&]/g, ' ').replace(/\s+/g, ' ').trim();
 // Разбираем вопросы: для каждого ответа запоминаем его редкость и id
 CATEGORIES.forEach(c => {
   c.lookup = {}; c.answers = [];
@@ -25,8 +31,8 @@ function log(html, cls) {
   $('log').appendChild(li); $('log').scrollTop = 1e9;
 }
 function botSays() {
-  if (!G || Math.random() > .25) return;
-  const bots = G.players.filter(p => !p.me && !p.dead); if (!bots.length) return;
+  if (!G || G.mode !== 'offline' || Math.random() > .25) return;
+  const bots = G.players.filter(p => p.bot && !p.dead); if (!bots.length) return;
   const b = bots[Math.random() * bots.length | 0], lines = t('botChat');
   setTimeout(() => log(`<b>${esc(b.name)}:</b> ${esc(lines[Math.random() * lines.length | 0])}`), 500 + Math.random() * 1200);
 }
@@ -34,14 +40,14 @@ function botSays() {
 // ===== Вопрос: окно вырастает из точки, текст печатается =====
 let typing = 0;
 function catText(c) { return c[LANG] || c.ru; }
-async function showCategory() {
-  G.cat = G.cats[G.catN % G.cats.length]; G.catN++; G.used = new Set(); G.inCat = 0;
+async function showCategory(n) {
+  G.cat = CATEGORIES[G.cats[n % G.cats.length]]; G.catN = n + 1; G.used = new Set(); G.inCat = 0;
   const q = $('question');
   q.classList.remove('appear'); void q.offsetWidth; q.classList.add('appear');
   $('qNum').textContent = t('category') + ' ' + G.catN;
   // *слова* в звёздочках подсвечиваем розовым и зелёным по очереди
-  const chars = []; let hl = false, n = 0;
-  for (const ch of catText(G.cat)) { if (ch === '*') { hl = !hl; if (hl) n++; continue; } chars.push({ ch, cls: hl ? (n % 2 ? 'p' : 'g') : '' }); }
+  const chars = []; let hl = false, k = 0;
+  for (const ch of catText(G.cat)) { if (ch === '*') { hl = !hl; if (hl) k++; continue; } chars.push({ ch, cls: hl ? (k % 2 ? 'p' : 'g') : '' }); }
   const id = ++typing, h = $('qText'); h.innerHTML = '';
   log(`${t('category')} ${G.catN}: ${esc(catText(G.cat).replace(/\*/g, ''))}`, 'sys');
   await sleep(650);
@@ -60,7 +66,7 @@ function startTimer(ms) {
 }
 function stopTimer() { const bar = $('timer').firstElementChild; bar.style.transition = 'none'; bar.style.width = '0%'; }
 
-// ===== Ход живого игрока: ждём ответ или конец времени =====
+// ===== Мой ход: ждём ответ или конец времени =====
 let answerResolve = null;
 function waitAnswer() {
   return new Promise(resolve => {
@@ -70,12 +76,12 @@ function waitAnswer() {
     answerResolve = finish;
   });
 }
-$('answerForm').addEventListener('submit', e => { e.preventDefault(); const v = $('answer').value.trim(); if (v && answerResolve) answerResolve(v); });
+$('answerForm').addEventListener('submit', e => { e.preventDefault(); const v = $('answer').value.trim().slice(0, 60); if (v && answerResolve) answerResolve(v); });
 
 // ===== Ход бота: чаще знает частые ответы, иногда ошибается =====
 async function botAnswer() {
   await sleep(1000 + Math.random() * 2400);
-  if (Math.random() < .16) { const f = t('botFail'); return Math.random() < .5 ? '' : f[Math.random() * f.length | 0]; }
+  if (Math.random() < .14) { const f = t('botFail'); return Math.random() < .5 ? '' : f[Math.random() * f.length | 0]; }
   const r = Math.random(), want = r < .34 ? 0 : r < .6 ? 1 : r < .8 ? 2 : r < .94 ? 3 : 4;
   for (const tier of [want, 0, 1, 2, 3, 4]) {
     const free = G.cat.answers.filter(a => a.tier === tier && !G.used.has(a.id));
@@ -84,47 +90,59 @@ async function botAnswer() {
   return '';
 }
 
+// ===== Ход другого человека (онлайн): ждём его ответ по сети =====
+let remoteWait = null;
+function waitRemote(p) {
+  if (G.left && G.left.has(p.id)) return Promise.resolve('');          // игрок вышел
+  return new Promise(resolve => {
+    const to = setTimeout(() => done(''), TURN_TIME + 1500);           // запас на задержку сети
+    function done(v) { clearTimeout(to); remoteWait = null; resolve(v); }
+    remoteWait = { id: p.id, done };
+  });
+}
+
 // ===== Проверка ответа =====
 function judge(text) {
-  const a = norm(text);
-  if (!a) return { ok: false, why: t('timeout') };
+  const a = norm(text || '');
+  if (!a) return { ok: false, why: 'timeout' };
   const id = G.cat.lookup[a];
-  if (id == null) return { ok: false, why: t('wrong') };
-  if (G.used.has(id)) return { ok: false, why: t('dup') };
+  if (id == null) return { ok: false, why: 'wrong' };
+  if (G.used.has(id)) return { ok: false, why: 'dup' };
   return { ok: true, id, tier: G.cat.answers[id].tier };
 }
 
-// ===== Ход =====
+// ===== Показ хода (одинаковый для всех режимов) =====
 function renderMyHearts() {
   const me = G.players[0];
   $('hearts').innerHTML = Array.from({ length: me.max }, (_, k) => `<img src="${k < me.lives ? HEART_URL : HEART_EMPTY_URL}" alt="">`).join('');
 }
-async function playTurn(i) {
-  const gid = G.id, p = G.players[i];
+function beginTurn(i) {
+  const p = G.players[i];
   Scene.setTurn(i);
   $('turnInfo').innerHTML = p.me ? t('yourTurn') : t('turnOf', { n: esc(p.name) });
   startTimer(TURN_TIME);
-  const text = p.me ? await waitAnswer() : await botAnswer();
-  if (gid !== gameId) return;
+}
+async function present(i, r) {
+  const gid = G.id, p = G.players[i];
   stopTimer();
-  const res = judge(text);
-  if (res.ok) {
-    G.used.add(res.id); G.inCat++;
-    const R = Scene.theme.rarity[res.tier]; p.score += R.points;
+  if (r.ok) {
+    const R = Scene.theme.rarity[r.tier];
+    p.score = r.score;
     if (p.me) $('score').textContent = p.score;
-    Scene.bubble(i, text, R);
-    log(`<b>${esc(p.name)}:</b> ${esc(text)} <span style="color:${R.color}">${R.kanji} ${R.name}</span>`);
-    if (res.tier === 4) { p.amaterasu = (p.amaterasu || 0) + 1; log(t('legendary', { n: esc(p.name) }), 'sys'); await Scene.ascend(i); }
-    else { Scene.sparkle(i, res.tier); await sleep(950); }
+    Scene.bubble(i, r.text, R);
+    log(`<b>${esc(p.name)}:</b> ${esc(r.text)} <span style="color:${R.color}">${R.kanji} ${R.name}</span>`);
+    if (r.tier === 4) { p.amaterasu = (p.amaterasu || 0) + 1; log(t('legendary', { n: esc(p.name) }), 'sys'); await Scene.ascend(i); }
+    else { Scene.sparkle(i, r.tier); await sleep(950); }
   } else {
-    Scene.bubble(i, text || '…', { name: res.why, color: '#ff9b9b' }, true);
-    log(`<b>${esc(p.name)}:</b> ${esc(text || '…')} (${res.why})`);
+    const why = t(r.why);
+    Scene.bubble(i, r.text || '…', { name: why, color: '#ff9b9b' }, true);
+    log(`<b>${esc(p.name)}:</b> ${esc(r.text || '…')} (${why})`);
     await sleep(350);
     await Scene.pierce(i);
     if (gid !== gameId) return;
-    p.lives--; Scene.crack(i); Scene.updateTags();
+    p.lives = r.lives; p.cache = null; Scene.updateTags();
     if (p.me) { renderMyHearts(); $('hearts').classList.remove('hit'); void $('hearts').offsetWidth; $('hearts').classList.add('hit'); }
-    if (p.lives <= 0) {
+    if (r.dead) {
       p.dead = true; log(t('out', { n: esc(p.name) }), 'sys');
       await Scene.eliminate(i);
       $('alive').textContent = G.players.filter(x => !x.dead).length + '/' + G.players.length;
@@ -133,33 +151,106 @@ async function playTurn(i) {
   botSays();
 }
 
-async function startRound(roster) {
-  const gid = ++gameId;
-  G = { id: gid, catN: 0, cats: shuffle(CATEGORIES), players: roster.map(r => ({ ...r, lives: LIVES, max: LIVES, score: 0, dead: false })) };
-  Scene.setPlayers(G.players);
-  $('log').innerHTML = ''; $('score').textContent = 0; $('alive').textContent = G.players.length + '/' + G.players.length; renderMyHearts();
-  $('answer').placeholder = t('waitStart'); $('turnInfo').textContent = '';
-  G.players.forEach(p => log(t('joined', { n: esc(p.name) })));
+// ===== Ведущий игры (offline и host) =====
+const send = m => { if (G && G.send) G.send(m); };
+async function engineTurn(i) {
+  const gid = G.id, p = G.players[i];
+  send({ t: 'turn', i: G.toGlobal(i) });
+  beginTurn(i);
+  const text = p.me ? await waitAnswer() : p.bot ? await botAnswer() : await waitRemote(p);
+  if (gid !== gameId) return;
+  const res = judge(text), r = { t: 'res', i: G.toGlobal(i), text: String(text || '').slice(0, 60), ok: res.ok };
+  if (res.ok) { G.used.add(res.id); G.inCat++; r.tier = res.tier; r.score = p.score + Scene.theme.rarity[res.tier].points; }
+  else { r.why = res.why; r.lives = p.lives - 1; r.dead = r.lives <= 0; }
+  send(r);
+  await present(i, r);
+}
+async function runEngine() {
+  const gid = G.id;
   await sleep(1200); if (gid !== gameId) return;
-  await showCategory();
+  send({ t: 'cat', n: 0 }); await showCategory(0);
   let turn = 0;
   while (gid === gameId && G.players.filter(p => !p.dead).length > 1) {
     if (!G.players[turn].dead) {
-      await playTurn(turn);
+      await engineTurn(turn);
       if (gid !== gameId) return;
-      if (G.inCat >= ANSWERS_PER_CATEGORY && G.players.filter(p => !p.dead).length > 1) { Scene.idle(); await sleep(500); await showCategory(); }
+      if (G.inCat >= ANSWERS_PER_CATEGORY && G.players.filter(p => !p.dead).length > 1) {
+        Scene.idle(); await sleep(500); send({ t: 'cat', n: G.catN }); await showCategory(G.catN);
+      }
     }
     turn = (turn + 1) % G.players.length;          // по часовой стрелке
   }
   if (gid !== gameId) return;
-  Scene.idle(); $('turnInfo').textContent = '';
-  const win = G.players.find(p => !p.dead), mine = G.players[0];
+  const win = G.players.findIndex(p => !p.dead);
+  send({ t: 'over', w: G.toGlobal(win) });
+  finish(win);
+}
+
+// ===== Зритель (follow): выполняем события хоста по очереди =====
+const inbox = []; let pumping = false;
+async function pump() {
+  if (pumping) return; pumping = true;
+  while (inbox.length && G) {
+    const m = inbox.shift(), gid = G.id;
+    try { await handle(m); } catch (e) { console.warn(e); }
+    if (!G || gid !== gameId) break;
+  }
+  pumping = false;
+}
+async function handle(m) {
+  if (m.t === 'cat') { Scene.idle(); await showCategory(m.n); }
+  if (m.t === 'turn') {
+    const i = G.toLocal(m.i); beginTurn(i);
+    if (G.players[i].me) waitAnswer().then(text => { if (text !== null && G) G.send({ t: 'ans', id: G.myId, text }); });
+  }
+  if (m.t === 'res') { if (answerResolve) answerResolve(null); await present(G.toLocal(m.i), m); }
+  if (m.t === 'over') finish(G.toLocal(m.w));
+}
+// сюда online.js передаёт всё, что пришло по сети
+function gameMessage(m) {
+  if (!G) return;
+  if (G.mode === 'host') { if (m.t === 'ans' && remoteWait && remoteWait.id === m.id) remoteWait.done(String(m.text || '').slice(0, 60)); return; }
+  if (G.mode === 'follow' && ['cat', 'turn', 'res', 'over'].includes(m.t)) { inbox.push(m); pump(); }
+}
+// игрок вышел из онлайн-комнаты
+function gameLeft(id) {
+  if (!G) return; (G.left = G.left || new Set()).add(id);
+  const p = G.players.find(x => x.id === id); if (p) log(t('leftGame', { n: esc(p.name) }), 'sys');
+  if (remoteWait && remoteWait.id === id) remoteWait.done('');
+}
+
+// ===== Конец раунда =====
+function finish(winIdx) {
+  if (!G || G.over) return; G.over = true;
+  Scene.idle(); $('turnInfo').textContent = ''; stopTimer();
+  const win = G.players[winIdx] || G.players[0], mine = G.players[0];
   $('overTitle').textContent = win.me ? t('win') : t('winner', { n: win.name });
   $('overText').textContent = t('yourScore', { s: mine.score });
+  $('btnAgain').classList.toggle('hidden', G.mode !== 'offline');
   $('over').classList.remove('hidden');
   if (window.recordGame) recordGame(!!win.me, mine.score, mine.amaterasu || 0);
 }
-function stopRound() { gameId++; if (answerResolve) answerResolve(''); G = null; }
+
+// ===== Старт раунда =====
+// roster: список игроков в общем порядке. opts: { mode, me (мой индекс в roster), cats, send, myId }
+async function startRound(roster, opts = {}) {
+  const gid = ++gameId, n = roster.length, me = opts.me || 0, mode = opts.mode || 'offline';
+  // поворачиваем список так, чтобы я был первым (меня рисуют внизу), порядок по часовой сохраняется
+  const local = roster.map((r, k) => roster[(k + me) % n]);
+  G = {
+    id: gid, mode, send: opts.send, myId: opts.myId, catN: 0, used: new Set(), inCat: 0,
+    cats: opts.cats || shuffle(CATEGORIES.map((c, k) => k)),
+    players: local.map((r, k) => ({ ...r, me: k === 0, bot: mode === 'offline' && k !== 0, lives: LIVES, max: LIVES, score: 0, dead: false })),
+    toLocal: g => (g - me + n) % n, toGlobal: l => (l + me) % n
+  };
+  inbox.length = 0;
+  Scene.setPlayers(G.players);
+  $('log').innerHTML = ''; $('score').textContent = 0; $('alive').textContent = n + '/' + n; renderMyHearts();
+  $('answer').placeholder = t('waitStart'); $('answer').disabled = true; $('send').disabled = true; $('turnInfo').textContent = '';
+  G.players.forEach(p => log(t('joined', { n: esc(p.name) })));
+  if (mode !== 'follow') runEngine();
+}
+function stopRound() { gameId++; if (answerResolve) answerResolve(null); if (remoteWait) remoteWait.done(''); inbox.length = 0; G = null; }
 
 // ===== Кнопки внутри игры =====
 $('btnMenu').onclick = () => $('menu').classList.remove('hidden');
@@ -169,12 +260,17 @@ try { $('pinBg').checked = localStorage.getItem('hanami.pinnedBg') === Scene.the
 $('pinBg').onchange = e => { try { e.target.checked ? localStorage.setItem('hanami.pinnedBg', Scene.theme.id) : localStorage.removeItem('hanami.pinnedBg'); } catch (err) {} };
 $('motion').onchange = e => Scene.setParallax(e.target.checked);
 $('chatForm').addEventListener('submit', e => {
-  e.preventDefault(); const v = $('chatInput').value.trim(); if (!v) return;
-  log(`<b>${esc(G ? G.players[0].name : 'me')}:</b> ${esc(v)}`); $('chatInput').value = ''; botSays();
+  e.preventDefault(); const v = $('chatInput').value.trim().slice(0, 80); if (!v || !G) return;
+  log(`<b>${esc(G.players[0].name)}:</b> ${esc(v)}`); $('chatInput').value = '';
+  if (G.send) G.send({ t: 'chat', id: G.myId, text: v }); else botSays();
 });
-// Тест эффектов с клавиатуры (когда курсор не в поле ввода): L = лучший ответ, K = удар
+function chatFrom(id, text) {
+  if (!G) return; const p = G.players.find(x => x.id === id); if (!p) return;
+  log(`<b>${esc(p.name)}:</b> ${esc(String(text).slice(0, 80))}`);
+}
+// Тест эффектов с клавиатуры (только с ботами): L = лучший ответ, K = удар
 addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT' || !G) return;
+  if (e.target.tagName === 'INPUT' || !G || G.mode !== 'offline') return;
   if (e.key === 'l' || e.key === 'д') Scene.ascend(0);
-  if (e.key === 'k' || e.key === 'л') Scene.pierce(0).then(() => { Scene.crack(0); });
+  if (e.key === 'k' || e.key === 'л') Scene.pierce(0);
 });
