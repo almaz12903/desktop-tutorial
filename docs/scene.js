@@ -49,13 +49,15 @@ for (const id of ['cSky', 'cFar', 'cMid', 'cNear', 'cFx']) {
 const world = $('world'), layers = [...document.querySelectorAll('.layer')];
 
 // ===== Размер: картинка заполняет весь экран (под ноутбуки и ПК 16:9) =====
-let scale = 1, shiftX = 0;
+let scale = 1, shiftX = 0, portrait = false;
 function fit() {
-  // на телефоне в портрете показываем всю сцену по ширине (игроков не обрезает)
-  const portrait = innerHeight > innerWidth * 1.1;
-  scale = portrait ? innerWidth / 312 : Math.max(innerWidth / W, innerHeight / H);
-  shiftX = portrait ? 26 * scale : 0;          // круг игроков чуть левее центра картинки — выравниваем по экрану
+  // на телефоне в портрете игроки стоят «столбиком» по кругу, и сцена крупнее
+  const was = portrait;
+  portrait = innerHeight > innerWidth * 1.1;
+  scale = portrait ? innerWidth / 232 : Math.max(innerWidth / W, innerHeight / H);
+  shiftX = portrait ? (W / 2 - 214) * scale : 0;   // центр круга игроков — по центру экрана
   world.style.width = W * scale + 'px'; world.style.height = H * scale + 'px';
+  if (was !== portrait && window.sceneReady && players.length) { layout(players.length, true); renderTags(); }
 }
 addEventListener('resize', fit); fit();
 
@@ -335,14 +337,16 @@ function drawKatana(g, x, y, ang, alpha = 1) {
 }
 
 // ===== Расстановка игроков по кругу =====
-const RING = { cx: 214, cy: 160, rx: 140, ry: 62 };
+const RING_WIDE = { cx: 214, cy: 160, rx: 140, ry: 62 }, RING_TALL = { cx: 214, cy: 152, rx: 82, ry: 86 };
 const KATANA_HOME = { x: 212, y: 140 };
 let SLOTS = [];
 let islandOrder = [];
-function layout(n) {
+function layout(n, keepIslands) {
+  const RING = portrait ? RING_TALL : RING_WIDE;
+  KATANA_HOME.x = RING.cx - 2; KATANA_HOME.y = RING.cy - (portrait ? 10 : 20);
   // ты всегда снизу, остальные по часовой стрелке; виды островов каждый раунд перемешиваются
   SLOTS = [];
-  islandOrder = ISLANDS.map((_, i) => i).sort(() => Math.random() - .5);
+  if (!keepIslands || !islandOrder.length) islandOrder = ISLANDS.map((_, i) => i).sort(() => Math.random() - .5);
   for (let k = 0; k < n; k++) {
     const a = Math.PI + k * Math.PI * 2 / n;
     const x = Math.round(RING.cx + RING.rx * Math.sin(a)), y = Math.round(RING.cy - RING.ry * Math.cos(a));
@@ -439,8 +443,11 @@ function loop(now) {
   if (!running || freeze > now) { prevNow = now; return; }
   // одинаковая скорость анимаций на экранах 60, 90, 120 и 144 Гц
   frameAcc += Math.min(100, now - (prevNow || now)); prevNow = now;
-  if (frameAcc < 15.5) return;
-  frameAcc = Math.min(16.7, frameAcc - 16.67);
+  // режим экономии: 30 кадров в секунду вместо 60
+  const step = window.SET && SET.lowPower ? 33.3 : 16.67;
+  if (frameAcc < step - 1.2) return;
+  frameAcc = Math.min(step, frameAcc - step);
+  if (step > 20) frame++;
   frame++;
   const t = frame / 60;
 
@@ -450,6 +457,7 @@ function loop(now) {
     const d = +l.dataset.depth;
     l.style.transform = `translate(${(-mouse.sx * 16 * d).toFixed(2)}px, ${(-mouse.sy * 9 * d + Math.sin(t * .4) * 2 * d).toFixed(2)}px) scale(1.04)`;
   });
+  if (window.SET && SET.calm) shake = 0;
   zoom += (zoomTo - zoom) * .07; shake *= .88; cam.k += (cam.kTo - cam.k) * .06;
   // наезд камеры, но так, чтобы край картинки никогда не показывался
   const mx = Math.max(0, (zoom * W * scale - innerWidth) / 2), my = Math.max(0, (zoom * H * scale - innerHeight) / 2);
@@ -521,7 +529,7 @@ function loop(now) {
   const gp = (frame - wind.t0) / 150, gust = gp >= 0 && gp <= 1 ? Math.sin(gp * Math.PI) ** 2 : 0;
   wind.v = .35 + gust * 1.1 + Math.sin(t * .7) * .08; wind.gust = gust;
   // лепестки среднего плана (в порыв их срывает больше)
-  if (frame % (gust > .3 ? 2 : 4) === 0) spawnPetal(false);
+  if (frame % ((gust > .3 ? 2 : 4) * (window.SET && SET.lowPower ? 3 : 1)) === 0) spawnPetal(false);
   for (const p of petals) {
     p.life++;
     if (p.orbit) {                             // кружатся вокруг игрока (лучший ответ)
@@ -555,7 +563,7 @@ function loop(now) {
   drawSway(n, IMG.branch_top, W - IMG.branch_top.width + 6, -8, 1.5 * amp, sw + tr);
   drawSway(n, IMG.branch_hang, 300, -6, 2.4 * amp, sw + 1 + tr);
   drawSway(n, IMG.branch_small, 140, -16, 1.8 * amp, sw + 2 + tr);
-  if (frame % (wind.gust > .3 ? 8 : 22) === 0) spawnPetal(true);
+  if (frame % ((wind.gust > .3 ? 8 : 22) * (window.SET && SET.lowPower ? 3 : 1)) === 0) spawnPetal(true);
   for (const p of nearPetals) {
     p.life++; p.vx += (wind.v * 2 + .2 - p.vx) * .02; p.x += p.vx + Math.sin(t * 2 + p.ph) * .25; p.y += p.vy + Math.cos(t * 1.7 + p.ph) * (.1 + wind.gust * .2);
     n.fillStyle = p.c; n.fillRect(Math.round(p.x), Math.round(p.y), 3, 2);
@@ -644,6 +652,7 @@ function drawHalo(g, x, top, a, t) {
 }
 
 function flashScreen(op, ms) {
+  if (window.SET && SET.calm) op *= .25;
   const fl = $('flash'); fl.style.transition = 'none'; fl.style.opacity = op;
   requestAnimationFrame(() => requestAnimationFrame(() => { fl.style.transition = `opacity ${ms}ms`; fl.style.opacity = 0; }));
 }
@@ -786,3 +795,4 @@ const Scene = {
   setParallax(on) { parallaxOn = on; },
   theme
 };
+window.sceneReady = true;

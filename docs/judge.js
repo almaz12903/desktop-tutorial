@@ -72,6 +72,8 @@ function matchLocal(c, text) {
   prepCategory(c);
   const n = normJ(text); if (!n) return null;
   if (c.lookup[n] != null) return { id: c.lookup[n], fixed: false };
+  // автоисправление выключено в настройках: засчитываем только точное написание
+  if (window.SET && SET.autocorrect === false) return null;
   const sw = normJ(swapLayout(text));
   if (c.lookup[sw] != null) return { id: c.lookup[sw], fixed: true };
   // одно слово из длинного названия: «бенц» = Mercedes-Benz (если такое слово есть только в одном ответе)

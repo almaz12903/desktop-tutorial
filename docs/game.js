@@ -155,6 +155,7 @@ async function present(i, r) {
     if (p.me) addRarity(-1, r.text || '…');
     log(`<b>${nickHTML(p.name)}:</b> ${esc(r.text || '…')} (${why})`);
     await sleep(350);
+    if (G.solo) { await sleep(600); botSays(); return; }       // в одиночном режиме жизни не тратятся
     await Scene.pierce(i);
     if (gid !== gameId) return;
     p.lives = r.lives; p.cache = null; Scene.updateTags();
@@ -253,6 +254,7 @@ function finish(winIdx) {
   $('overTitle').innerHTML = win.me ? esc(t('win')) : t('winner', { n: nickHTML(win.name) });
   $('overText').textContent = t('yourScore', { s: mine.score });
   $('btnAgain').classList.toggle('hidden', G.mode !== 'offline');
+  $('btnShare').classList.add('hidden');
   $('over').classList.remove('hidden');
   if (window.Sfx) Sfx.play(win.me ? 'win' : 'lose');
   if (window.recordGame) recordGame(!!win.me, mine.score, mine.amaterasu || 0);
@@ -266,7 +268,7 @@ async function startRound(roster, opts = {}) {
   const local = roster.map((r, k) => roster[(k + me) % n]);
   G = {
     id: gid, mode, send: opts.send, myId: opts.myId, catN: 0, used: new Set(), inCat: 0,
-    cats: opts.cats || shuffle(CATEGORIES.map((c, k) => k)),
+    cats: opts.cats || (window.packCats ? packCats() : shuffle(CATEGORIES.map((c, k) => k))),
     players: local.map((r, k) => ({ ...r, me: k === 0, bot: mode === 'offline' && k !== 0, lives: LIVES, max: LIVES, score: 0, dead: false })),
     toLocal: g => (g - me + n) % n, toGlobal: l => (l + me) % n
   };
@@ -275,7 +277,51 @@ async function startRound(roster, opts = {}) {
   $('log').innerHTML = ''; $('rarityFill').innerHTML = ''; $('score').textContent = 0; $('alive').textContent = n + '/' + n; renderMyHearts();
   $('answer').placeholder = t('waitStart'); $('answer').disabled = true; $('send').disabled = true; $('turnInfo').textContent = '';
   G.players.forEach(p => log(t('joined', { n: nickHTML(p.name) })));
-  if (mode !== 'follow') runEngine();
+  G.solo = mode === 'daily' || mode === 'unlimited';
+  G.soloLog = [];
+  $('statAlive').classList.toggle('hidden', G.solo);
+  $('hearts').classList.toggle('hidden', G.solo);
+  if (G.solo) runSolo(opts);
+  else if (mode !== 'follow') runEngine();
+}
+
+// ===== Одиночный режим: «Ежедневный вызов» (7 тем дня, одинаковых для всех) и «Бесконечный» =====
+const SOLO_ROUNDS = 7;
+async function runSolo(opts) {
+  const gid = G.id, p = G.players[0];
+  await sleep(1200);
+  for (let k = 0; k < SOLO_ROUNDS && gid === gameId; k++) {
+    await showCategory(k); if (gid !== gameId) return;
+    beginTurn(0);
+    const text = await waitAnswer(); if (gid !== gameId) return;
+    if (text) $('turnInfo').innerHTML = t('checking');
+    const res = await judgeAnswer(G.cat, G.used, text); if (gid !== gameId) return;
+    const r = { text: String(text || '').slice(0, 60), ok: res.ok };
+    if (res.ok) { G.used.add(res.id); r.tier = res.tier; r.score = p.score + Scene.theme.rarity[res.tier].points; if (res.fixed) { const a = G.cat.answers[res.id]; r.fix = { ru: a.ru, en: a.en }; } }
+    else { r.why = res.why; r.lives = p.lives; }
+    G.soloLog.push({ cat: catText(G.cat).replace(/\*/g, ''), tier: res.ok ? res.tier : -1, text: r.fix ? r.fix[LANG] : r.text });
+    await present(0, r);
+    Scene.idle(); await sleep(400);
+  }
+  if (gid !== gameId) return;
+  finishSolo(opts);
+}
+const SQUARES = ['⬜', '🟦', '🟪', '🟨', '🟧'];
+function finishSolo(opts) {
+  if (!G || G.over) return; G.over = true;
+  Scene.idle(); $('turnInfo').textContent = ''; stopTimer();
+  const me = G.players[0], grid = G.soloLog.map(x => x.tier < 0 ? '⬛' : SQUARES[x.tier]).join('');
+  const daily = G.mode === 'daily';
+  const title = daily ? t('dailyTitle', { n: opts.day }) : t('unlimited');
+  $('overTitle').textContent = title;
+  $('overText').innerHTML = `<span class="soloGrid">${grid}</span><br>${esc(t('yourScore', { s: me.score }))}` +
+    (daily && window.dailyDone ? `<br><small>${esc(dailyDone(opts.day, me.score, grid))}</small>` : '');
+  G.shareText = `Hanami ${daily ? '#' + opts.day : '∞'} · ${me.score}\n${grid}` + (window.SET && SET.shareLink ? '\n' + location.origin + location.pathname : '');
+  $('btnShare').classList.remove('hidden');
+  $('btnAgain').classList.toggle('hidden', daily);
+  $('over').classList.remove('hidden');
+  if (window.Sfx) Sfx.play('win');
+  if (window.recordSolo) recordSolo(me.score, me.amaterasu || 0);
 }
 function stopRound() { gameId++; if (answerResolve) answerResolve(null); if (remoteWait) remoteWait.done(''); inbox.length = 0; G = null; }
 

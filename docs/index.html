@@ -3,6 +3,10 @@
 <head>
   <meta name="robots" content="noindex, nofollow">
 <meta charset="utf-8">
+<link rel="manifest" href="manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#05070f">
 <title>Hanami: rare answers</title>
@@ -66,6 +70,7 @@
       <h2 data-t="menu"></h2>
       <label class="row"><input type="checkbox" id="pinBg"> <span data-t="pinBg"></span></label>
       <label class="row"><input type="checkbox" id="motion" checked> <span data-t="parallax"></span></label>
+      <button class="big ghost" id="btnGameSettings" data-t="settings"></button>
       <button class="big" id="btnLeave" data-t="leave"></button>
       <button class="big ghost" id="btnClose" data-t="close"></button>
     </div>
@@ -74,6 +79,7 @@
     <div class="panel box">
       <h2 id="overTitle"></h2>
       <p id="overText"></p>
+      <button class="big" id="btnShare" data-t="share"></button>
       <button class="big" id="btnAgain" data-t="again"></button>
       <button class="big ghost" id="btnToLobby" data-t="toLobby"></button>
     </div>
@@ -84,6 +90,7 @@
 <div id="lobby">
   <div id="sky"><i></i><i></i><i></i></div>
   <div class="langs"><button class="langBtn muteBtn" id="muteLobby">🔊</button><button class="langBtn" data-lang="ru">RU</button><button class="langBtn" data-lang="en">EN</button></div>
+  <button class="hubBtn" id="btnHub" aria-label="menu">☰</button>
   <button class="accBtn" id="btnAccount"></button>
 
   <!-- окно аккаунта -->
@@ -143,10 +150,13 @@
     </div>
     <div id="panelOnline" class="online">
       <div class="onBox">
-        <h3 data-t="createRoom"></h3>
         <p class="muted" data-t="roomSize"></p>
         <div class="sizes" id="sizes"></div>
-        <button class="lb primary" id="btnCreate" data-t="create"></button>
+        <button class="lb primary quick" id="btnQuick"><b data-t="quickPlay"></b><small data-t="quickNote"></small></button>
+        <h3 data-t="createRoom"></h3>
+        <div class="seg" id="privSeg"><button data-priv="0" class="on" data-t="public"></button><button data-priv="1" data-t="private"></button></div>
+        <p class="muted small" id="privNote"></p>
+        <button class="lb" id="btnCreate" data-t="create"></button>
       </div>
       <div class="onBox">
         <h3 data-t="openRooms"></h3>
@@ -192,6 +202,56 @@
   </section>
 </div>
 
+<!-- ===== Главное меню (сетка плиток) ===== -->
+<div class="sheet hidden" id="hub">
+  <div class="sheetBox">
+    <div class="sheetHead"><div><small>HANAMI</small><h2 data-t="menu"></h2></div><button class="x" data-close>✕</button></div>
+    <div class="sheetSec" data-t="secPlay"></div>
+    <div class="hubGrid">
+      <button data-go="daily"><i>⛩</i><b data-t="daily"></b><small id="hubDailyNote"></small></button>
+      <button data-go="unlimited"><i>∞</i><b data-t="unlimited"></b><small data-t="unlimitedNote"></small></button>
+      <button data-go="play" class="hot"><i>⚔</i><b data-t="party"></b><small data-t="partyNote"></small></button>
+      <button data-go="packs"><i>▦</i><b data-t="packs"></b><small id="hubPackNote"></small></button>
+    </div>
+    <div class="sheetSec" data-t="secMe"></div>
+    <div class="hubGrid">
+      <button data-go="char"><i>☺</i><b data-t="character"></b><small data-t="charNote"></small></button>
+      <button data-go="account"><i>◉</i><b data-t="myHanami"></b><small data-t="accNote"></small></button>
+      <button data-go="top"><i>★</i><b data-t="leaderboard"></b><small data-t="topNoteShort"></small></button>
+      <button data-go="settings"><i>⚙</i><b data-t="settings"></b><small data-t="setNote"></small></button>
+      <button data-go="howto"><i>?</i><b data-t="howto"></b><small data-t="howtoNote"></small></button>
+    </div>
+    <p class="sheetFoot">hanami · 花見</p>
+  </div>
+</div>
+
+<!-- ===== Настройки ===== -->
+<div class="sheet hidden" id="settings">
+  <div class="sheetBox">
+    <div class="sheetHead"><div><small>HANAMI</small><h2 data-t="settings"></h2></div><button class="x" data-close>✕</button></div>
+    <div id="setList"></div>
+    <div class="setRow"><div><b data-t="volume"></b><small data-t="volumeNote"></small></div><input type="range" id="setVolume" min="0" max="100"></div>
+    <div class="setRow"><div><b data-t="lang"></b></div><div class="seg"><button data-lang="ru">RU</button><button data-lang="en">EN</button></div></div>
+  </div>
+</div>
+
+<!-- ===== Как играть ===== -->
+<div class="sheet hidden" id="howto">
+  <div class="sheetBox">
+    <div class="sheetHead"><div><small>HANAMI</small><h2 data-t="howto"></h2></div><button class="x" data-close>✕</button></div>
+    <div class="howList" id="howList"></div>
+  </div>
+</div>
+
+<!-- ===== Наборы тем ===== -->
+<div class="sheet hidden" id="packs">
+  <div class="sheetBox">
+    <div class="sheetHead"><div><small>HANAMI</small><h2 data-t="packs"></h2></div><button class="x" data-close>✕</button></div>
+    <p class="muted" data-t="packsNote"></p>
+    <div class="packGrid" id="packGrid"></div>
+  </div>
+</div>
+
 <!-- двери при входе в раунд -->
 <div id="doors"><div class="door l"></div><div class="door r"></div></div>
 
@@ -208,5 +268,6 @@
 <script src="net.js"></script>
 <script src="online.js"></script>
 <script src="top.js"></script>
+<script src="menu.js"></script>
 </body>
 </html>

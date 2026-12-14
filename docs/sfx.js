@@ -5,7 +5,8 @@
 //  плюс немного «зала» (реверберации), чтобы звук был объёмным и тёплым.
 // =====================================================================
 const Sfx = (() => {
-  let ac = null, out = null, verb = null, muted = false;
+  let ac = null, out = null, verb = null, muted = false, master = null, level = .7;
+  try { const v = parseFloat(localStorage.getItem('hanami.volume')); if (v >= 0 && v <= 1) level = v; } catch (e) {}
   try { muted = localStorage.getItem('hanami.mute') === '1'; } catch (e) {}
 
   function ctx() {
@@ -15,7 +16,7 @@ const Sfx = (() => {
       const comp = ac.createDynamicsCompressor();
       comp.threshold.value = -18; comp.ratio.value = 3; comp.attack.value = .004; comp.release.value = .2;
       const soft = ac.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 7000; soft.Q.value = .4;
-      const vol = ac.createGain(); vol.gain.value = .7;
+      const vol = ac.createGain(); vol.gain.value = level; master = vol;
       soft.connect(comp); comp.connect(vol); vol.connect(ac.destination);
       out = soft;
       // «зал»: затухающий шум как импульс реверберации
@@ -144,6 +145,8 @@ const Sfx = (() => {
   return {
     play(name, arg) { if (muted || !SOUNDS[name]) return; try { if (!ctx()) return; SOUNDS[name](arg); } catch (e) {} },
     get muted() { return muted; },
+    get volume() { return level; },
+    setVolume(v) { level = Math.max(0, Math.min(1, v)); if (master) master.gain.value = level; try { localStorage.setItem('hanami.volume', String(level)); } catch (e) {} },
     _sounds: SOUNDS,
     setMuted(v) { muted = v; try { localStorage.setItem('hanami.mute', v ? '1' : '0'); } catch (e) {} document.querySelectorAll('.muteBtn').forEach(b => b.textContent = v ? '🔇' : '🔊'); }
   };

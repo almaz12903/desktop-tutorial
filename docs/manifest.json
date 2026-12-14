@@ -1,0 +1,10 @@
+{
+  "name": "Hanami",
+  "short_name": "Hanami",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#05070f",
+  "theme_color": "#0b1226",
+  "icons": []
+}
